@@ -15,7 +15,7 @@ const tags = [
   { id: 1, tags: ['交通'], translation: 'A train passes through the tunnel.' },
 ];
 const themes = [{ id: 0, theme: '动物' }, { id: 1, theme: '交通' }];
-const answers = ['小猫', '窗边', JSON.stringify([...tags].reverse()), JSON.stringify(themes)];
+const answers = ['小猫', '窗边', JSON.stringify([...tags].reverse()), JSON.stringify([...themes].reverse())];
 
 async function fixture(t, replies = answers, tls = null) {
   const requests = [];
@@ -136,12 +136,14 @@ test('no retries, redirects, error bodies, or key echo', async t => {
 test('rejects the wrong follow-up, invalid JSON, duplicate IDs and incorrect individual fields', async t => {
   for (const [index, answer, failure] of [
     [1, 'sensitive', /上下文追问失败/],
+    [1, '它在沙发上，不在窗边。', /上下文追问失败/],
     [1, '窗边 ' + secret, /上下文追问失败/],
     [2, 'sensitive', /批量标签和英译失败/],
     [2, [tags[0], tags[0]], /#2 未通过/],
     [2, [{ ...tags[0], tags: ['animal'] }, tags[1]], /#1 未通过/],
     [2, [tags[0], { ...tags[1], translation: tags[0].translation }], /#2 未通过/],
     [3, [themes[0], { id: 1, theme: 'sensitive' }], /批量分类 #2 未通过/],
+    [3, [{ id: 0, theme: '交通' }, { id: 1, theme: '动物' }], /批量分类 #1 未通过/],
   ]) {
     const replies = [...answers];
     replies[index] = Array.isArray(answer) ? JSON.stringify(answer) : answer;
