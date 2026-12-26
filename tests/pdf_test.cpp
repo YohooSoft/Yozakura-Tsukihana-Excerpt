@@ -19,6 +19,42 @@ class PdfTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void rotatedChinese()
+    {
+        // Two lines of Chinese text, with only the middle two characters
+        // highlighted on each line. Page rotation must not reorder them.
+        QList<QByteArray> objects {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count 4 /Kids [7 0 R 8 0 R 9 0 R 10 0 R] >>",
+            "<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light "
+            "/Encoding /UniGB-UCS2-H /DescendantFonts [4 0 R] >>",
+            "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light "
+            "/CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 4 >> /DW 1000 >>",
+            stream("BT /F1 20 Tf 50 200 Td <524D5C716C34540E> Tj 0 -40 Td <524D82B16708540E> Tj ET"),
+            "<< /Type /Annot /Subtype /Highlight /Rect [20 120 170 230] "
+            "/QuadPoints [70 220 110 220 70 195 110 195 70 180 110 180 70 155 110 155] >>"
+        };
+        for (int angle : {0,90,180,270}) {
+            objects.append("<< /Type /Page /Rotate " + QByteArray::number(angle) +
+                           " /MediaBox [0 0 400 300] /CropBox [5 10 380 280] /Parent 2 0 R "
+                           "/Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R /Annots [6 0 R] >>");
+        }
+        QTemporaryDir dir;
+        const auto path = dir.filePath("旋转.pdf");
+        QVERIFY(writeFile(path, pdfDocument(objects)));
+        PdfReader reader;
+        QSignalSpy done(&reader, &PdfReader::finished);
+        reader.start(path);
+        QVERIFY(done.wait(5000));
+        QCOMPARE(done.first().at(1).toString(), "");
+        const auto result = done.first().at(0).value<QList<PdfHighlight>>();
+        QCOMPARE(result.size(), 4);
+        for (int i = 0; i < 4; ++i) {
+            QCOMPARE(result.at(i).page, i + 1);
+            QCOMPARE(result.at(i).text, "山水\n花月");
+        }
+    }
+
     void highlights_data()
     {
         QTest::addColumn<bool>("unreadable");

@@ -62,10 +62,10 @@ struct Glyph {
 
 // Keep Poppler's reading order, line breaks and word boundaries. Only page
 // content is rendered, never appearance streams or comments on annotations.
-QList<Glyph> pageGlyphs(PDFDoc &doc, int page)
+QList<Glyph> pageGlyphs(PDFDoc &doc, int page, int rotation)
 {
     TextOutputDev output(nullptr, false, 0, false, false);
-    doc.displayPage(&output, page, 72, 72, 0, false, true, false, nullptr, nullptr,
+    doc.displayPage(&output, page, 72, 72, rotation, false, true, false, nullptr, nullptr,
                     [](Annot *, void *) { return false; });
     QList<Glyph> glyphs;
     int lineNumber = 0;
@@ -166,8 +166,11 @@ QString extract(const QString &path, QJsonArray &result)
             if (!annotation.isDict() || !annotation.dictLookup("Subtype").isName("Highlight"))
                 continue;
             if (!loaded) {
-                page->getDefaultCTM(matrix, 72, 72, 0, false, true);
-                glyphs = pageGlyphs(doc, number);
+                // Undo the viewer rotation for both geometry and reading order.
+                // Poppler can reverse short CJK lines on a 270 degree page.
+                const int rotation = -page->getRotate();
+                page->getDefaultCTM(matrix, 72, 72, rotation, false, true);
+                glyphs = pageGlyphs(doc, number, rotation);
                 loaded = true;
             }
             const auto text = selectedText(glyphs, regionsFor(annotation.dictLookup("QuadPoints"), matrix));

@@ -8,6 +8,19 @@ QByteArray stream(const QByteArray &data)
     return "<< /Length " + QByteArray::number(data.size()) + " >>\nstream\n" + data + "\nendstream";
 }
 
+QByteArray pdfDocument(const QList<QByteArray> &objects)
+{
+    QByteArray data("%PDF-1.6\n");
+    const auto count = QByteArray::number(objects.size() + 1);
+    QByteArray xref = "xref\n0 " + count + "\n0000000000 65535 f \n";
+    for (int i = 0; i < objects.size(); ++i) {
+        xref += QByteArray::number(data.size()).rightJustified(10, '0') + " 00000 n \n";
+        data += QByteArray::number(i + 1) + " 0 obj\n" + objects.at(i) + "\nendobj\n";
+    }
+    return data + xref + "trailer\n<< /Size " + count + " /Root 1 0 R >>\nstartxref\n"
+           + QByteArray::number(data.size()) + "\n%%EOF\n";
+}
+
 // A real three-page PDF with fixed-width glyphs (6 points each). The loose
 // /Rect includes unmarked text. Only /QuadPoints describe the actual selection.
 QByteArray sample(bool marked = true, bool unreadable = false)
@@ -42,15 +55,7 @@ QByteArray sample(bool marked = true, bool unreadable = false)
         highlight + "/QuadPoints [62 170 92 170 62 157 92 157 "
                     "20 120 80 120 20 107 80 107] >>"
     };
-    QByteArray data("%PDF-1.6\n");
-    const auto count = QByteArray::number(objects.size() + 1);
-    QByteArray xref = "xref\n0 " + count + "\n0000000000 65535 f \n";
-    for (int i = 0; i < objects.size(); ++i) {
-        xref += QByteArray::number(data.size()).rightJustified(10, '0') + " 00000 n \n";
-        data += QByteArray::number(i + 1) + " 0 obj\n" + objects.at(i) + "\nendobj\n";
-    }
-    return data + xref + "trailer\n<< /Size " + count + " /Root 1 0 R >>\nstartxref\n"
-           + QByteArray::number(data.size()) + "\n%%EOF\n";
+    return pdfDocument(objects);
 }
 
 }
