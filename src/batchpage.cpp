@@ -20,6 +20,11 @@ const QList<QPair<QString,QString Entry::*>> columns{
     {"意思",&Entry::meaning}, {"类型",&Entry::type}
 };
 
+QString fieldValue(QString Entry::*field, const QString &input)
+{
+    return field == &Entry::speaker ? input.trimmed() : input;
+}
+
 QString stats(const BatchResult &result)
 {
     return QString("新增 %1 条，修改 %2 条，合并或跳过 %3 条重复项")
@@ -178,7 +183,7 @@ void BatchPage::makeEditor(QVBoxLayout *layout)
         auto &entry = rows[i].after;
         if (name == "正文") entry.text = value.toString();
         for (const auto &c : columns)
-            if (c.first == name) entry.*c.second = value.toString();
+            if (c.first == name) entry.*c.second = fieldValue(c.second, value.toString());
         list->item(i)->setCheckState(Qt::Checked);
         updateTitle(i);
     });
@@ -287,7 +292,7 @@ void BatchPage::applyField()
     if (member == &Entry::type && !types.contains(value))
         return status->setText("类型可填句子、词语或知识笔记。");
     for (int i : indexes) {
-        rows[i].after.*member = value;
+        rows[i].after.*member = fieldValue(member, value);
         updateTitle(i);
     }
     display(list->currentRow());

@@ -751,7 +751,7 @@ void UiTest::speaker()
     QCOMPARE(s.label("detailCitation")->text(), "曹雪芹《红楼梦》");
     s.edit("filterSource")->setText("《红楼梦》");
     s.edit("filterAuthor")->setText("曹雪芹");
-    s.edit("filterSpeaker")->setText("贾宝玉");
+    s.edit("filterSpeaker")->setText(" 贾宝玉 ");
     QCOMPARE(results->count(), 1);
     QCOMPARE(s.label("detailCitation")->text(), s.label("reviewCitation")->text());
     QCOMPARE(s.label("detailSpeaker")->text(), s.label("reviewSpeaker")->text());
@@ -784,9 +784,10 @@ void UiTest::speaker()
     QVERIFY(s.edit("batch_说话人")->text().isEmpty());
     list->item(1)->setCheckState(Qt::Checked);
     window.findChild<QComboBox *>("bulkField")->setCurrentText("说话人");
-    s.edit("bulkValue")->setText("林黛玉");
+    s.edit("bulkValue")->setText(" 林黛玉 ");
     s.button("bulkApply")->click();
     QCOMPARE(s.edit("batch_说话人")->text(), "林黛玉");
+    s.edit("batch_说话人")->setText("　林黛玉  ");
     QVERIFY(decide(s,"saveBatch"));
     Library loaded(dir.filePath("zhailu.cau"));
     QVERIFY(loaded.load().isEmpty());

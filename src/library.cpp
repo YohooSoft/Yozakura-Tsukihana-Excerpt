@@ -339,13 +339,14 @@ QList<int> Library::search(const Entry &filter) const
 {
     QList<int> matches;
     const auto source = filter.displaySource();
+    const auto speaker = filter.speaker.trimmed();
     for (int i = 0; i < rows_.size(); ++i) {
         const auto &row = rows_[i];
         if (row.text.contains(filter.text) &&
             (filter.theme.isEmpty() || row.theme == filter.theme) &&
             (source.isEmpty() || row.displaySource() == source) &&
             (filter.author.isEmpty() || row.author == filter.author) &&
-            (filter.speaker.isEmpty() || row.speaker == filter.speaker) &&
+            (speaker.isEmpty() || row.speaker.trimmed() == speaker) &&
             (filter.meaning.isEmpty() || row.meaning == filter.meaning) &&
             (filter.type.isEmpty() || row.type == filter.type))
             matches.append(i);
