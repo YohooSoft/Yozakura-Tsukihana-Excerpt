@@ -1,4 +1,5 @@
 #include "library.h"
+#include "source.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -209,15 +210,13 @@ QStringList parseTags(const QString &input)
 
 QString formatSource(const QString &source)
 {
-    auto title = source.trimmed();
-    if (title.isEmpty()) return {};
-    if (title.startsWith("《") && title.endsWith("》"))
-        title = title.mid(1, title.size() - 2);
-    static const QRegularExpression page(QStringLiteral(" · 第 *[0-9]+ *页$"));
-    const auto offset = title.indexOf(page);
-    if (title.startsWith("《") && title.contains("》")) return title;
-    if (offset > 0) return "《" + title.left(offset) + "》" + title.mid(offset);
-    return "《" + title + "》";
+    QString page;
+    auto title = Source::title(source, &page).toString();
+    if (title.isEmpty()) return source.trimmed();
+    if (!title.startsWith(u'《') || !title.contains(u'》'))
+        title = "《" + title + "》";
+    if (!page.isEmpty()) title += " · " + page;
+    return title;
 }
 
 QString Entry::citation() const

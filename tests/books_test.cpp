@@ -14,6 +14,7 @@ class BooksTest : public QObject {
 
 private slots:
     void sources();
+    void source_pages();
     void namesakes();
     void draft();
     void invalid_rows();
@@ -43,6 +44,21 @@ void BooksTest::sources()
     QCOMPARE(books[1].rows, QList<int>({7, 14}));
     QCOMPARE(books[2].label(), "《A.B · C》");
     QCOMPARE(entries, original);
+}
+
+void BooksTest::source_pages()
+{
+    const QList<Entry> entries{excerpt("红楼梦.pdf·第8页", {}, "甲"),
+                               excerpt("《红楼梦.PDF》　·　第　9　页", {}, "乙"),
+                               excerpt("《红楼梦·第10页》", {}, "丙"),
+                               excerpt("红楼梦·第8页补记", {}, "丁")};
+    const auto books = collectBooks(entries);
+    QCOMPARE(books.size(), 2);
+    QCOMPARE(books.first().label(), "《红楼梦》");
+    QCOMPARE(books.first().rows, QList<int>({0, 1, 2}));
+    QCOMPARE(books.last().label(), "《红楼梦·第8页补记》");
+    const auto draft = bookDraft(books.first(), entries);
+    QVERIFY(draft.endsWith("[1] 第 8 页\n甲\n\n[2] 第 9 页\n乙\n\n[3] 第 10 页\n丙"));
 }
 
 void BooksTest::namesakes()

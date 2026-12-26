@@ -1,29 +1,15 @@
 #include "books.h"
+#include "source.h"
 
 #include <QHash>
-#include <QRegularExpression>
 #include <QSet>
 
 namespace {
-QStringView unwrapped(QStringView title)
-{
-    title = title.trimmed();
-    while (title.startsWith(u'《') && title.endsWith(u'》'))
-        title = title.sliced(1, title.size() - 2).trimmed();
-    return title;
-}
-
 QString bookTitle(const QString &source, QString *page = nullptr)
 {
-    auto title = unwrapped(source);
-    static const QRegularExpression suffix(QStringLiteral("·\\s*第\\s*([0-9]+)\\s*页$"));
-    const auto match = suffix.match(title);
-    if (match.hasMatch()) {
-        if (page) *page = "第 " + match.captured(1) + " 页";
-        title = unwrapped(title.left(match.capturedStart()));
-    }
+    auto title = Source::title(source, page);
     if (title.endsWith(u".pdf", Qt::CaseInsensitive))
-        title = unwrapped(title.chopped(4));
+        title = Source::unwrapped(title.chopped(4));
     return title.isEmpty() ? QString() : "《" + title.toString() + "》";
 }
 } // namespace

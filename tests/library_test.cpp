@@ -31,6 +31,7 @@ private slots:
     void capture_rows();
     void filter_rows();
     void source_and_speaker();
+    void source_pages();
     void speaker_format();
     void tags_and_translation();
     void annotated_format();
@@ -181,6 +182,41 @@ void LibraryTest::source_and_speaker()
     QCOMPARE(lib.search(filter), QList<int>{3});
     filter.source = "摘录 样本.pdf · 第 2 页";
     QVERIFY(lib.search(filter).isEmpty());
+}
+
+void LibraryTest::source_pages()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    const QString display = "《红楼梦.pdf》 · 第 8 页";
+    const QStringList sources{"红楼梦.pdf·第8页", display, " 《 红楼梦.pdf　·　第　8　页 》 ",
+                              "《红楼梦.pdf》·\t第 8页", "红楼梦.pdf·第9页"};
+    Entry row{"句", {}, {}, "曹雪芹", "句子", {}};
+    for (const auto &source : sources) {
+        row.source = source;
+        QVERIFY(lib.add(row).isEmpty());
+        QVERIFY(!lib.add(row).isEmpty());
+    }
+    const auto bytes = readFile(path);
+    QVERIFY(lib.load().isEmpty());
+    QCOMPARE(lib.entries().size(), sources.size());
+    for (int i = 0; i < sources.size(); ++i)
+        QCOMPARE(lib.entries().at(i).source, sources.at(i));
+    for (int i = 0; i < 4; ++i) {
+        const auto &entry = lib.entries().at(i);
+        QCOMPARE(entry.displaySource(), display);
+        QCOMPARE(entry.citation(), "曹雪芹" + display);
+        Entry filter;
+        filter.source = entry.source;
+        QCOMPARE(lib.search(filter), QList<int>({0, 1, 2, 3}));
+    }
+    QCOMPARE(readFile(path), bytes);
+    QCOMPARE(formatSource("书·第8页补记"), "《书·第8页补记》");
+    QCOMPARE(formatSource("《书》 · 上卷"), "《书》 · 上卷");
+    QCOMPARE(formatSource("第8页"), "《第8页》");
 }
 
 void LibraryTest::speaker_format()
