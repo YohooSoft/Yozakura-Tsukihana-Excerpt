@@ -58,35 +58,58 @@ public:
         const auto m = Tahoe::layoutMetrics(*this);
         box->setContentsMargins(0, m.controlGap, 0, 0);
         box->setSpacing(m.groupGap);
-        text = named(label({}, 15, true), prefix + "Text");
-        meta = named(label({}), prefix + "Meta");
-        meaning = named(label({}, 11), prefix + "Meaning");
-        for (auto *part : {text, meta, meaning}) {
-            part->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
-            box->addWidget(part);
+
+        auto *excerpt = new QVBoxLayout;
+        excerpt->setSpacing(m.controlGap);
+        category = named(label({}), prefix + "Category");
+        text = named(label({}, 16, true), prefix + "Text");
+        excerpt->addWidget(category);
+        excerpt->addWidget(text);
+        box->addLayout(excerpt);
+
+        auto *attribution = new QVBoxLayout;
+        attribution->setSpacing(m.labelGap);
+        speaker = named(label({}, 12), prefix + "Speaker");
+        citation = named(label({}, 11), prefix + "Citation");
+        for (auto *part : {speaker, citation}) {
+            part->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            attribution->addWidget(part);
         }
+        box->addLayout(attribution);
+        meaning = named(label({}, 11), prefix + "Meaning");
+        box->addWidget(meaning);
         box->addStretch();
+        for (auto *part : {category, text, speaker, citation, meaning})
+            part->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+        for (auto *part : {category, citation}) {
+            auto colors = part->palette();
+            auto tone = colors.color(QPalette::WindowText);
+            tone.setAlpha(175);
+            colors.setColor(QPalette::WindowText, tone);
+            part->setPalette(colors);
+        }
     }
 
-    void showEntry(const Entry *e)
+    void showEntry(const Entry *entry)
     {
-        text->setText(e ? e->text : QString());
-        meaning->setText(e ? e->meaning : QString());
-        meaning->setVisible(!meaning->text().isEmpty());
-        QStringList parts;
-        if (e) {
-            if (!e->author.isEmpty()) parts << "作者 " + e->author;
-            if (!e->source.isEmpty())
-                parts << "出处 " + e->source;
-            if (!e->theme.isEmpty()) parts << "主题 " + e->theme;
-            parts << "类型 " + e->type;
-        }
-        meta->setText(parts.join("    "));
-        setVisible(e != nullptr);
+        const Entry empty;
+        const auto &row = entry ? *entry : empty;
+        text->setText(row.text);
+        category->setText(row.theme.isEmpty() ? row.type : row.type + "  ·  " + row.theme);
+        category->setAccessibleName("类型 " + row.type + "  主题 " + row.theme);
+        speaker->setText(row.signature());
+        speaker->setAccessibleName("说话人 " + row.speaker);
+        speaker->setVisible(!speaker->text().isEmpty());
+        citation->setText(row.citation());
+        citation->setAccessibleName("作者 " + row.author + "  出处 " + row.source);
+        citation->setVisible(!citation->text().isEmpty());
+        meaning->setText(row.meaning);
+        meaning->setVisible(!row.meaning.isEmpty());
+        setVisible(entry != nullptr);
     }
 
 private:
-    QLabel *text, *meta, *meaning;
+    QLabel *category, *text, *speaker, *citation, *meaning;
 };
 
 class Pages : public QObject {
@@ -100,6 +123,7 @@ public:
                 if (draft->snapshot() != initial) return false;
                 draft->setValue("text", text);
                 draft->setValue("author", QString());
+                draft->setValue("speaker", QString());
                 draft->setValue("source", QString());
                 draft->setValue("type", "知识笔记");
                 window.setCurrentPage("capture");
@@ -170,15 +194,15 @@ private:
         bar->addWidget(query, 1);
         layout->addLayout(bar);
         auto *toggle = new Disclosure("筛选");
-        auto *filters = new SettingsGroup;
+        auto *filters = new RecordFields;
         for (const auto &item : QList<QPair<QString,QString>>{
                  {"filterTheme","主题"}, {"filterSource","出处"}, {"filterAuthor","作者"},
-                 {"filterMeaning","意思"}}) {
-            auto *edit = named(new QLineEdit, item.first);
+                 {"filterSpeaker","说话人"}, {"filterMeaning","意思"}}) {
+            auto *edit = named(item.first == "filterSource" ? new SourceEdit : new QLineEdit, item.first);
             edit->setMaxLength(std::numeric_limits<int>::max());
             edit->setAccessibleName(item.second);
             filters->add(item.second, edit);
-            criteria << edit;
+            criteria.insert(item.first, edit);
             connect(edit, &QLineEdit::textChanged, this, [this] { search(); });
         }
         filterType = named(new QComboBox, "filterType");
@@ -297,9 +321,15 @@ private:
     void search()
     {
         results->clear();
-        matches = library.search({query->text(), criteria[0]->text(), criteria[1]->text(),
-                                  criteria[2]->text(), filterType->currentIndex() ?
-                                  filterType->currentText() : QString(), criteria[3]->text()});
+        Entry filter;
+        filter.text = query->text();
+        filter.theme = criteria["filterTheme"]->text();
+        filter.source = criteria["filterSource"]->text();
+        filter.author = criteria["filterAuthor"]->text();
+        filter.speaker = criteria["filterSpeaker"]->text();
+        filter.meaning = criteria["filterMeaning"]->text();
+        if (filterType->currentIndex()) filter.type = filterType->currentText();
+        matches = library.search(filter);
         for (int index : matches) {
             const auto &e = library.entries().at(index);
             auto *item = new QListWidgetItem(QString(e.text).replace('\n', ' '), results);
@@ -345,10 +375,10 @@ private:
         editor->addWidget(caption);
         editor->addWidget(body, 1);
         layout->addLayout(editor, 1);
-        auto *group = new SettingsGroup;
+        auto *group = new RecordFields;
         for (const auto &pair : QList<QPair<QString,QString>>{
                  {"theme","主题"}, {"source","出处"}, {"author","作者"},
-                 {"type","类型"}, {"meaning","意思"}}) {
+                 {"speaker","说话人"}, {"type","类型"}, {"meaning","意思"}}) {
             if (pair.first == "type") {
                 auto *combo = named(new QComboBox, "type");
                 combo->addItems(types);
@@ -357,11 +387,11 @@ private:
                 draft->bind("type", *combo, "currentText");
                 continue;
             }
-            auto *edit = named(new QLineEdit, pair.first);
+            auto *edit = named(pair.first == "source" ? new SourceEdit : new QLineEdit, pair.first);
             fields.insert(pair.first, edit);
             edit->setMaxLength(std::numeric_limits<int>::max());
             edit->setAccessibleName(pair.second);
-            edit->setPlaceholderText("选填");
+            edit->setPlaceholderText(pair.first == "source" ? "选填，自动加《》" : "选填");
             group->add(pair.second, edit);
             draft->bind(pair.first, *edit, "text");
             draft->setValidator(pair.first, [](const QVariant &value) {
@@ -411,12 +441,13 @@ private:
         }
         auto value = [this](const QString &name) { return draft->value(name).toString(); };
         const auto error = library.add({value("text"), value("theme"), value("source"),
-                                        value("author"), value("type"), value("meaning")});
+                                        value("author"), value("type"), value("meaning"),
+                                        value("speaker").trimmed()});
         if (!error.isEmpty()) {
             status->setText(error);
             return false;
         }
-        for (const auto &key : {"text", "theme", "meaning"}) draft->setValue(key, QString());
+        for (const auto &key : {"text", "theme", "meaning", "speaker"}) draft->setValue(key, QString());
         initial = draft->snapshot();
         status->setText(QString("已保存 · 库中共 %1 条").arg(library.entries().size()));
         fields["text"]->setFocus();
@@ -495,7 +526,7 @@ private:
     Assistant *assistant;
     BatchPage *batch = nullptr;
     SearchField *query;
-    QList<QLineEdit *> criteria;
+    QMap<QString,QLineEdit *> criteria;
     QComboBox *filterType;
     QListWidget *results;
     QList<int> matches, round;

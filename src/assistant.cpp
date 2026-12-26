@@ -10,6 +10,7 @@
 #include <QUrl>
 #include <QTextCursor>
 #include <QVBoxLayout>
+#include <algorithm>
 
 using namespace tsukihana::windows;
 using namespace PageWidgets;
@@ -195,7 +196,8 @@ void Assistant::welcome(QVBoxLayout *layout)
         QSignalBlocker block(topic);
         topic->clear();
         for (const auto &entry : rows) {
-            QString name = !entry.source.isEmpty() ? entry.source : entry.theme;
+            QString name = entry.citation();
+            if (name.isEmpty()) name = entry.theme;
             if (name.isEmpty()) name = entry.text.left(30).simplified();
             topic->addItem(topic->fontMetrics().elidedText(name,Qt::ElideRight,290));
         }
@@ -223,8 +225,10 @@ void Assistant::refreshTopic()
     const auto &entry = rows.at(i);
     auto preview = entry.text.left(70).simplified();
     if (!preview.isEmpty() && preview.back().isHighSurrogate()) preview.chop(1);
-    quote->setText(preview + (entry.text.size() > 70 ? "…" : "") +
-                   (entry.author.isEmpty() ? "" : "    " + entry.author.left(24)));
+    if (entry.text.size() > 70) preview += "…";
+    const auto signature = entry.signature();
+    if (!signature.isEmpty()) preview += "\n" + signature.left(48);
+    quote->setText(preview);
 }
 
 void Assistant::hint()
@@ -447,9 +451,20 @@ void Assistant::searchLibrary(const QString &query)
     QStringList found;
     int hits = 0;
     for (const auto &row : library.entries()) {
-        const QString entry = QStringList{row.text, row.author, row.source, row.theme, row.meaning}.join("  ").trimmed();
-        if (!entry.contains(query, Qt::CaseInsensitive)) continue;
-        if (++hits <= 10) found << QString("[%1] ").arg(hits) + entry;
+        const QStringList values{row.text, row.author, row.source, row.speaker,
+                                 row.theme, row.meaning, row.displaySource()};
+        if (std::none_of(values.cbegin(), values.cend(), [&](const QString &field) {
+                return field.contains(query, Qt::CaseInsensitive);
+            })) continue;
+        if (++hits > 10) continue;
+        QStringList details{row.text};
+        const auto byline = row.signature();
+        const auto source = row.citation();
+        if (!byline.isEmpty()) details << byline;
+        if (!source.isEmpty()) details << source;
+        if (!row.theme.isEmpty()) details << "主题 " + row.theme;
+        if (!row.meaning.isEmpty()) details << row.meaning;
+        found << QString("[%1] ").arg(hits) + details.join("\n");
     }
     if (hits > 10) found << QString("共 %1 条，仅显示前 10 条。").arg(hits);
     answer(found.join("\n\n"), hits ? QString() : "本地未找到相关摘录。");

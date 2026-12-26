@@ -5,8 +5,14 @@
 #include <QString>
 #include <optional>
 
+QString formatSource(const QString &source);
+
 struct Entry {
     QString text, theme, source, author, type, meaning;
+    QString speaker = {};
+    QString displaySource() const { return formatSource(source); }
+    QString citation() const;
+    QString signature() const;
     bool operator==(const Entry &other) const;
 };
 

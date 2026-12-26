@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStringDecoder>
 #include <algorithm>
@@ -16,14 +17,16 @@ using tsukihana::windows::FileTarget;
 namespace {
 const QString unavailable = QStringLiteral("摘录库未成功加载，无法操作。");
 
-// The header lacks delimiters, so it cannot collide with a valid six-column row.
+// Headers lack delimiters and cannot collide with valid records.
 const QString multilineHeader = QStringLiteral("#!Excerpt-cau-v2");
+const QString speakerHeader = QStringLiteral("#!Excerpt-cau-v3");
+enum class Format { Plain, Multiline, Speaker };
 
 QString validate(const Entry &row)
 {
     if (row.text.trimmed().isEmpty()) return "正文不能为空或只有空白。";
     for (const QString *field : {&row.text, &row.theme, &row.source, &row.author,
-                                &row.type, &row.meaning}) {
+                                &row.type, &row.meaning, &row.speaker}) {
         if (field->contains('|') || field->contains('\r') ||
             (field != &row.text && field->contains('\n')))
             return "字段不能包含竖线或回车，只有正文可以换行。";
@@ -34,27 +37,35 @@ QString validate(const Entry &row)
     return {};
 }
 
-// The delimiter is forbidden in every field, so the wire format is also a unique key.
-QString record(const Entry &row, bool escape = false)
+// Always use all seven fields as the key, even when reading older files.
+QString record(const Entry &row, Format format = Format::Speaker)
 {
     QString text = row.text;
-    if (escape) text.replace("\\", "\\\\").replace("\n", "\\n");
-    return text + '|' + row.theme + '|' + row.source + '|' + row.author + '|'
+    if (format != Format::Plain) text.replace("\\", "\\\\").replace("\n", "\\n");
+    QString line = text + '|' + row.theme + '|' + row.source + '|' + row.author + '|'
         + row.type + '|' + row.meaning;
+    if (format == Format::Speaker) line += '|' + row.speaker;
+    return line;
 }
 
 QByteArray encode(const QList<Entry> &rows)
 {
     QByteArray bytes;
-    const bool escape = std::any_of(rows.cbegin(), rows.cend(), [](const Entry &row) {
-        return row.text.contains('\n');
-    });
-    if (escape) bytes = multilineHeader.toUtf8() + '\n';
+    auto format = Format::Plain;
+    for (const auto &row : rows) {
+        if (!row.speaker.isEmpty()) {
+            format = Format::Speaker;
+            break;
+        }
+        if (row.text.contains('\n')) format = Format::Multiline;
+    }
+    if (format == Format::Speaker) bytes = speakerHeader.toUtf8() + '\n';
+    else if (format == Format::Multiline) bytes = multilineHeader.toUtf8() + '\n';
     // Protect a literal leading U+FEFF in the first entry from BOM removal.
     else if (!rows.isEmpty() && rows.first().text.startsWith(QChar::ByteOrderMark))
         bytes.append("\xef\xbb\xbf");
     for (const auto &row : rows) {
-        bytes.append(record(row, escape).toUtf8());
+        bytes.append(record(row, format).toUtf8());
         bytes.append('\n');
     }
     return bytes;
@@ -69,7 +80,7 @@ QString parse(const QByteArray &bytes, bool legacy, const QString &shortType, QL
 
     QSet<QString> seen;
     for (const auto &existing : std::as_const(rows)) seen.insert(record(existing));
-    bool escaped = false;
+    auto format = Format::Plain;
     qsizetype start = 0;
     for (int line = 1; start < text.size(); ++line) {
         const auto end = text.indexOf('\n', start);
@@ -77,17 +88,17 @@ QString parse(const QByteArray &bytes, bool legacy, const QString &shortType, QL
         if (end >= 0 && value.endsWith('\r')) value.chop(1);
         start = end < 0 ? text.size() : end + 1;
 
-        if (!legacy && line == 1 && value == multilineHeader) {
-            escaped = true;
-            if (start == text.size()) return "多行文件缺少摘录。";
+        if (!legacy && line == 1 && (value == multilineHeader || value == speakerHeader)) {
+            format = value == speakerHeader ? Format::Speaker : Format::Multiline;
+            if (start == text.size()) return "文件头后缺少摘录。";
             continue;
         }
         const auto fields = value.split('|', Qt::KeepEmptyParts);
-        const int columns = legacy ? 4 : 6;
+        const int columns = legacy ? 4 : (format == Format::Speaker ? 7 : 6);
         if (fields.size() != columns)
             return QString("第 %1 行应有 %2 列，实际有 %3 列。").arg(line).arg(columns).arg(fields.size());
         Entry row{fields[0], fields[1], fields[2], fields[3], {}, {}};
-        if (escaped) {
+        if (format != Format::Plain) {
             QString decoded;
             decoded.reserve(row.text.size());
             for (qsizetype i = 0; i < row.text.size(); ++i) {
@@ -107,6 +118,7 @@ QString parse(const QByteArray &bytes, bool legacy, const QString &shortType, QL
         } else {
             row.type = fields[4];
             row.meaning = fields[5];
+            if (format == Format::Speaker) row.speaker = fields[6];
         }
         if (const auto error = validate(row); !error.isEmpty())
             return QString("第 %1 行：%2").arg(line).arg(error);
@@ -138,10 +150,38 @@ bool sameFile(const QString &left, const QString &right)
 }
 } // namespace
 
+QString formatSource(const QString &source)
+{
+    auto title = source.trimmed();
+    if (title.isEmpty()) return {};
+    if (title.startsWith("《") && title.endsWith("》"))
+        title = title.mid(1, title.size() - 2);
+    static const QRegularExpression page(QStringLiteral(" · 第 *[0-9]+ *页$"));
+    const auto offset = title.indexOf(page);
+    if (title.startsWith("《") && title.contains("》")) return title;
+    if (offset > 0) return "《" + title.left(offset) + "》" + title.mid(offset);
+    return "《" + title + "》";
+}
+
+QString Entry::citation() const
+{
+    const auto title = displaySource();
+    const auto writer = author.trimmed();
+    if (title.isEmpty() && !writer.isEmpty()) return "作者 " + writer;
+    return writer + title;
+}
+
+QString Entry::signature() const
+{
+    const auto name = speaker.trimmed();
+    return name.isEmpty() ? QString() : "—— " + name;
+}
+
 bool Entry::operator==(const Entry &other) const
 {
     return text == other.text && theme == other.theme && source == other.source &&
-           author == other.author && type == other.type && meaning == other.meaning;
+           author == other.author && type == other.type && meaning == other.meaning &&
+           speaker == other.speaker;
 }
 
 Library::Library(QString path) : path_(std::move(path)) {}
@@ -298,12 +338,14 @@ QString Library::exportFile(const FileTarget &target) const
 QList<int> Library::search(const Entry &filter) const
 {
     QList<int> matches;
+    const auto source = filter.displaySource();
     for (int i = 0; i < rows_.size(); ++i) {
         const auto &row = rows_[i];
         if (row.text.contains(filter.text) &&
             (filter.theme.isEmpty() || row.theme == filter.theme) &&
-            (filter.source.isEmpty() || row.source == filter.source) &&
+            (source.isEmpty() || row.displaySource() == source) &&
             (filter.author.isEmpty() || row.author == filter.author) &&
+            (filter.speaker.isEmpty() || row.speaker == filter.speaker) &&
             (filter.meaning.isEmpty() || row.meaning == filter.meaning) &&
             (filter.type.isEmpty() || row.type == filter.type))
             matches.append(i);

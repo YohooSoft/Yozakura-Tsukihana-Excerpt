@@ -63,6 +63,7 @@ int main(int argc, char **argv)
     Library samples(temp.filePath("zhailu.cau"));
     if (!samples.load().isEmpty()) return 1;
     const QList<Entry> examples = {
+        {"这个妹妹我曾见过的。","初见","红楼梦","曹雪芹","句子",{},"贾宝玉"},
         {"行到水穷处，坐看云起时。","山水","终南别业","王维","句子","走到溪水的尽头，坐下来静观云起。"},
         {"松风吹解带，山月照弹琴。","山水","酬张少府","王维","句子",""},
         {"疏影横斜水清浅，暗香浮动月黄昏。","咏物","山园小梅","林逋","句子",""},

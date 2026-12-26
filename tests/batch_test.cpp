@@ -33,6 +33,7 @@ class BatchTest : public QObject {
 
 private slots:
     void preview_and_roundtrip();
+    void speaker_edits();
     void merge_into_unselected();
     void simultaneous_edits();
     void invalid_changes();
@@ -75,6 +76,37 @@ void BatchTest::preview_and_roundtrip()
     Library reopened(path);
     QVERIFY(reopened.load().isEmpty());
     QCOMPARE(reopened.entries(), expected);
+}
+
+void BatchTest::speaker_edits()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    auto spoken = first;
+    spoken.speaker = "李";
+    auto other = spoken;
+    other.speaker = "王";
+    BatchResult result;
+    QVERIFY(lib.batch({{-1, {}, first}, {-1, {}, spoken}, {-1, {}, spoken},
+                       {-1, {}, other}}, result, true).isEmpty());
+    checkCounts(result, 3, 0, 1);
+    QCOMPARE(lib.entries(), QList<Entry>({first, spoken, other}));
+    QVERIFY(!lib.batch({{1, other, first}}, result, true).isEmpty());
+    auto changed = other;
+    changed.speaker = "张";
+    const QList<BatchChange> edits{{1, spoken, changed}, {2, other, changed}};
+    QVERIFY(lib.batch(edits, result, false).isEmpty());
+    checkCounts(result, 0, 1, 1);
+    QCOMPARE(lib.entries(), QList<Entry>({first, spoken, other}));
+    QVERIFY(lib.batch(edits, result, true).isEmpty());
+    checkCounts(result, 0, 1, 1);
+    QCOMPARE(lib.entries(), QList<Entry>({first, changed}));
+    QVERIFY(lib.batch({{1, changed, first}}, result, true).isEmpty());
+    checkCounts(result, 0, 0, 1);
+    QCOMPARE(readFile(path), QByteArray("甲||||词语|\n"));
 }
 
 void BatchTest::merge_into_unselected()
@@ -146,6 +178,7 @@ void BatchTest::invalid_changes()
              {-1, {}, {"文", {}, "书\n", {}, "词语", {}}},
              {-1, {}, {"文", {}, {}, "\r", "词语", {}}},
              {-1, {}, {"文", {}, {}, {}, "未知", {}}},
+             {-1, {}, {"文", {}, {}, {}, "句子", {}, "张\n李"}},
              {-1, {}, {"文", {}, {}, {}, "句子", QString(QChar(0xd800))}}}) {
         const QList<BatchChange> changes{{0, first, changed}, {-1, {}, first}, bad};
         for (bool apply : {false, true}) {

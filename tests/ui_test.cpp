@@ -154,6 +154,7 @@ private slots:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
     }
     void launch();
+    void speaker();
     void pdfBatch();
     void assistant();
     void assistantSafety();
@@ -491,10 +492,11 @@ void UiTest::filter_rows()
     auto *type = window.findChild<QComboBox *>("filterType");
     auto *results = window.findChild<QListWidget *>("results");
     auto *detail = session.label("detailText");
-    auto *meta = session.label("detailMeta");
+    auto *citation = session.label("detailCitation");
+    auto *category = session.label("detailCategory");
     auto *meaning = session.label("detailMeaning");
     auto *reset = session.button("resetFilters");
-    QVERIFY(query && theme && source && author && type && results && detail && meta && meaning && reset);
+    QVERIFY(query && theme && source && author && type && results && detail && citation && category && meaning && reset);
     QCOMPARE(results->count(), 6);
     QVERIFY(reset->isHidden());
     QCOMPARE(results->item(5)->text(), "春雨");
@@ -507,13 +509,14 @@ void UiTest::filter_rows()
     QTRY_COMPARE(results->count(), 1);
     results->setCurrentRow(0);
     QCOMPARE(detail->text(), "春雨");
-    for (const QString value : {"春", "书", "李", "词语"})
-        QVERIFY(meta->text().contains(value));
+    QCOMPARE(category->text(), "词语  ·  春");
+    QCOMPARE(citation->text(), "李《书》");
     QCOMPARE(meaning->text(), "义");
     query->setText("雪");
     QTRY_COMPARE(results->count(), 0);
     QVERIFY(!detail->text().contains("春雨"));
-    QVERIFY(!meta->text().contains("李"));
+    QVERIFY(citation->text().isEmpty());
+    QVERIFY(category->text().isEmpty());
     QVERIFY(!meaning->text().contains("义"));
     reset->click();
     QVERIFY(reset->isHidden());
@@ -530,16 +533,17 @@ void UiTest::filter_rows()
     query->setText("泉");
     QCOMPARE(results->count(), 2);
     results->setCurrentRow(0);
-    QVERIFY(meta->text().contains("主题 春"));
+    QCOMPARE(category->text(), "词语  ·  春");
+    QVERIFY(citation->isHidden());
     results->setCurrentRow(1);
-    QVERIFY(meta->text().contains("作者 春"));
-    QVERIFY(!meta->text().contains("主题 春"));
+    QCOMPARE(citation->text(), "作者 春");
+    QCOMPARE(category->text(), "词语");
     QVERIFY(session.library.add({"云", {}, "书", {}, "句子", {}}).isEmpty());
     QVERIFY(session.library.add({"云", {}, "《书》", {}, "句子", {}}).isEmpty());
     query->setText("云");
-    QVERIFY(meta->text().contains("出处 书"));
+    QCOMPARE(citation->text(), "《书》");
     results->setCurrentRow(1);
-    QVERIFY(meta->text().contains("出处 《书》"));
+    QCOMPARE(citation->text(), "《书》");
 }
 
 void UiTest::exchange()
@@ -703,6 +707,96 @@ static bool decide(Session &session, const QString &action, bool accept = true)
     });
 }
 
+void UiTest::speaker()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    s.show();
+    auto &window = s.window;
+    QVERIFY(window.setCurrentPage("capture"));
+    auto *speaker = s.edit("speaker");
+    QVERIFY(speaker);
+    const QString quote = "第一行\n第二行";
+    s.body()->setPlainText(quote);
+    s.edit("source")->setText("红楼梦");
+    s.edit("author")->setText("曹雪芹");
+    speaker->setText("贾|宝玉");
+    s.button("save")->click();
+    QVERIFY(s.library.entries().isEmpty());
+    QCOMPARE(s.body()->toPlainText(), quote);
+    speaker->setText("贾宝玉");
+    s.button("save")->click();
+    QCOMPARE(s.library.entries().size(), 1);
+    QCOMPARE(s.library.entries().first().speaker, "贾宝玉");
+    QVERIFY(speaker->text().isEmpty());
+    QCOMPARE(s.edit("author")->text(), "曹雪芹");
+    QCOMPARE(s.edit("source")->text(), "红楼梦");
+
+    QVERIFY(window.setCurrentPage("review"));
+    s.button("reviewNext")->click();
+    QCOMPARE(s.label("reviewSpeaker")->text(), "—— 贾宝玉");
+    QCOMPARE(s.label("reviewCitation")->text(), "曹雪芹《红楼梦》");
+    QCOMPARE(s.label("reviewCategory")->text(), "句子");
+    QCOMPARE(s.label("reviewText")->text(), quote);
+
+    QVERIFY(window.setCurrentPage("capture"));
+    s.body()->setPlainText(quote);
+    s.button("save")->click();
+    QCOMPARE(s.library.entries().size(), 2);
+    QVERIFY(window.setCurrentPage("library"));
+    auto *results = window.findChild<QListWidget *>("results");
+    results->setCurrentRow(1);
+    QVERIFY(s.label("detailSpeaker")->isHidden());
+    QCOMPARE(s.label("detailCitation")->text(), "曹雪芹《红楼梦》");
+    s.edit("filterSource")->setText("《红楼梦》");
+    s.edit("filterAuthor")->setText("曹雪芹");
+    s.edit("filterSpeaker")->setText("贾宝玉");
+    QCOMPARE(results->count(), 1);
+    QCOMPARE(s.label("detailCitation")->text(), s.label("reviewCitation")->text());
+    QCOMPARE(s.label("detailSpeaker")->text(), s.label("reviewSpeaker")->text());
+    QVERIFY(s.label("detailSpeaker")->isVisible());
+    QVERIFY(s.label("detailSpeaker")->alignment().testFlag(Qt::AlignRight));
+    QTRY_VERIFY(s.label("detailText")->geometry().bottom() < s.label("detailSpeaker")->y());
+    QVERIFY(s.label("detailSpeaker")->geometry().bottom() < s.label("detailCitation")->y());
+    s.edit("filterSpeaker")->setText("曹雪芹");
+    QCOMPARE(results->count(), 0);
+    s.button("resetFilters")->click();
+    QVERIFY(s.edit("filterSpeaker")->text().isEmpty());
+    QCOMPARE(results->count(), 2);
+
+    QVERIFY(window.setCurrentPage("assistant"));
+    QCOMPARE(window.findChild<QComboBox *>("topic")->currentText(), "曹雪芹《红楼梦》");
+    QVERIFY(s.label("topicQuote")->text().contains("—— 贾宝玉"));
+    window.findChild<QComboBox *>("aiMode")->setCurrentIndex(2);
+    window.findChild<QPlainTextEdit *>("question")->setPlainText("贾宝玉");
+    s.button("send")->click();
+    const auto text = window.findChild<QPlainTextEdit *>("conversation")->toPlainText();
+    QVERIFY(text.contains("《红楼梦》"));
+    QVERIFY(text.contains("—— 贾宝玉"));
+    QVERIFY(text.contains("曹雪芹《红楼梦》"));
+
+    QVERIFY(window.setCurrentPage("batch"));
+    s.button("loadBatch")->click();
+    auto *list = window.findChild<QListWidget *>("batchRows");
+    QCOMPARE(s.edit("batch_说话人")->text(), "贾宝玉");
+    list->setCurrentRow(1);
+    QVERIFY(s.edit("batch_说话人")->text().isEmpty());
+    list->item(1)->setCheckState(Qt::Checked);
+    window.findChild<QComboBox *>("bulkField")->setCurrentText("说话人");
+    s.edit("bulkValue")->setText("林黛玉");
+    s.button("bulkApply")->click();
+    QCOMPARE(s.edit("batch_说话人")->text(), "林黛玉");
+    QVERIFY(decide(s,"saveBatch"));
+    Library loaded(dir.filePath("zhailu.cau"));
+    QVERIFY(loaded.load().isEmpty());
+    QCOMPARE(loaded.entries().size(), 2);
+    QCOMPARE(loaded.entries().first().speaker, "贾宝玉");
+    QCOMPARE(loaded.entries().last().speaker, "林黛玉");
+    QCOMPARE(loaded.entries().last().author, "曹雪芹");
+    QCOMPARE(loaded.entries().last().text, quote);
+}
+
 void UiTest::pdfBatch()
 {
     QTemporaryDir dir;
@@ -734,6 +828,7 @@ void UiTest::pdfBatch()
     QVERIFY(decide(s, "saveBatch"));
     QCOMPARE(s.library.entries().size(), 2);
     QCOMPARE(s.library.entries().last().source, "摘录 样本.pdf · 第 3 页");
+    QCOMPARE(s.label("detailCitation")->text(), "《摘录 样本.pdf》 · 第 1 页");
     QCOMPARE(s.library.entries().first().theme, "高亮");
     QCOMPARE(rows->count(), 1);
     QCOMPARE(rows->item(0)->checkState(), Qt::Unchecked);

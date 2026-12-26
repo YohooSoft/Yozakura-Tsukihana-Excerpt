@@ -7,24 +7,16 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
+#include <QTextDocument>
 #include <limits>
 
 using namespace tsukihana::windows;
 using namespace PageWidgets;
 
 namespace {
-class RecordFields final : public SettingsGroup {
-    void resizeEvent(QResizeEvent *event) override
-    {
-        SettingsGroup::resizeEvent(event);
-        // Stacked labels need more room than the group's single-row size hint.
-        const int required = heightForWidth(width());
-        if (required > 0 && minimumHeight() != required) setMinimumHeight(required);
-    }
-};
-
 const QList<QPair<QString,QString Entry::*>> columns{
-    {"主题",&Entry::theme}, {"作者",&Entry::author}, {"出处",&Entry::source},
+    {"主题",&Entry::theme}, {"作者",&Entry::author}, {"说话人",&Entry::speaker},
+    {"出处",&Entry::source},
     {"意思",&Entry::meaning}, {"类型",&Entry::type}
 };
 
@@ -170,8 +162,10 @@ void BatchPage::makeEditor(QVBoxLayout *layout)
             fields->bind(c.first, *type, "currentText");
             group->add(c.first, type);
         } else {
-            auto *edit = named(new QLineEdit, "batch_" + c.first);
+            auto *edit = named(c.second == &Entry::source ? new SourceEdit : new QLineEdit, "batch_" + c.first);
             edit->setAccessibleName(c.first);
+            if (c.second == &Entry::speaker) edit->setPlaceholderText("选填");
+            if (c.second == &Entry::source) edit->setPlaceholderText("显示时自动加《》");
             edit->setMaxLength(std::numeric_limits<int>::max());
             fields->bind(c.first, *edit, "text");
             group->add(c.first, edit);
@@ -206,9 +200,11 @@ void BatchPage::updateTitle(int index)
     const auto &change = rows.at(index);
     const auto &entry = change.after;
     auto title = entry.text.left(120).simplified();
+    if (!entry.speaker.trimmed().isEmpty()) title.prepend(entry.speaker.left(32) + " · ");
     if (!entry.theme.isEmpty()) title.prepend(entry.theme.left(32) + " · ");
     if (!(change.before == entry) && change.index >= 0) title.prepend("• ");
     list->item(index)->setText(title);
+    list->item(index)->setToolTip(Qt::convertFromPlainText(entry.displaySource()));
 }
 
 void BatchPage::load(QList<BatchChange> changes)
@@ -313,7 +309,7 @@ void BatchPage::save()
         if (invalid >= 0) list->setCurrentRow(checked().at(invalid));
         return status->setText(error);
     }
-    if (!Dialogs::confirm(&window,"保存勾选项",stats(result) + "。仅合并六个字段完全相同的记录。", "保存")) return;
+    if (!Dialogs::confirm(&window,"保存勾选项",stats(result) + "。仅合并所有字段完全相同的记录。", "保存")) return;
     error = library.batch(changes, result, true);
     if (!error.isEmpty()) return status->setText(error);
     for (auto &row : remaining)

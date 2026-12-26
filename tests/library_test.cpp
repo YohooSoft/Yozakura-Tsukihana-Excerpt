@@ -30,6 +30,8 @@ private slots:
     void damaged();
     void capture_rows();
     void filter_rows();
+    void source_and_speaker();
+    void speaker_format();
     void migrate();
     void multiline();
     void safe_io();
@@ -73,7 +75,11 @@ void LibraryTest::capture_rows()
              {"甲", {}, "书\r", {}, "词语", {}},
              {"甲", {}, {}, "李\n", "词语", {}},
              {"甲", {}, {}, {}, "其他", {}},
-             {"甲", {}, {}, {}, "句子", "|"}}) {
+             {"甲", {}, {}, {}, "句子", "|"},
+             {"甲", {}, {}, {}, "句子", {}, "李|王"},
+             {"甲", {}, {}, {}, "句子", {}, "李\n王"},
+             {"甲", {}, {}, {}, "句子", {}, "李\r王"},
+             {"甲", {}, {}, {}, "句子", {}, QString(QChar(0xd800))}}) {
         QVERIFY(!lib.add(invalid).isEmpty());
         QVERIFY(lib.entries().isEmpty());
         QVERIFY(!QFileInfo::exists(path));
@@ -116,6 +122,95 @@ void LibraryTest::filter_rows()
     filter.text = "雪";
     QVERIFY(lib.search(filter).isEmpty());
     QCOMPARE(lib.search({}), QList<int>({0, 1, 2, 3, 4, 5}));
+}
+
+void LibraryTest::source_and_speaker()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Library lib(dir.filePath("db.cau"));
+    QVERIFY(lib.load().isEmpty());
+    Entry row{"句", {}, {}, "作者", "句子", {}, "甲乙"};
+    QVERIFY(row.displaySource().isEmpty());
+    for (const auto *title : {"书", "《书》"}) {
+        row.source = title;
+        QCOMPARE(row.displaySource(), "《书》");
+        QVERIFY(lib.add(row).isEmpty());
+    }
+    row.speaker = "甲";
+    QVERIFY(lib.add(row).isEmpty());
+    QVERIFY(!lib.add(row).isEmpty());
+    row.source = "摘录 样本.pdf · 第 1 页";
+    QCOMPARE(row.displaySource(), "《摘录 样本.pdf》 · 第 1 页");
+    QVERIFY(lib.add(row).isEmpty());
+    QCOMPARE(lib.entries()[0].source, "书");
+    QCOMPARE(lib.entries()[1].source, "《书》");
+    QCOMPARE(lib.entries()[3].source, "摘录 样本.pdf · 第 1 页");
+
+    Entry filter;
+    filter.speaker = "甲";
+    QCOMPARE(lib.search(filter), QList<int>({2, 3}));
+    filter.author = "甲";
+    QVERIFY(lib.search(filter).isEmpty());
+    filter.author = "作者";
+    filter.source = "书";
+    QCOMPARE(lib.search(filter), QList<int>{2});
+    filter.speaker.clear();
+    filter.source = "《书》";
+    QCOMPARE(lib.search(filter), QList<int>({0, 1, 2}));
+    filter.source = "《摘录 样本.pdf》 · 第 1 页";
+    QCOMPARE(filter.displaySource(), filter.source);
+    QCOMPARE(lib.search(filter), QList<int>{3});
+    filter.source = "摘录 样本.pdf · 第 2 页";
+    QVERIFY(lib.search(filter).isEmpty());
+}
+
+void LibraryTest::speaker_format()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    const auto output = dir.filePath("export.cau");
+    const QByteArray original = "甲\\n乙||书|作者|句子|\n";
+    QVERIFY(Files::writeBytes({path}, original));
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    auto row = lib.entries().first();
+    QVERIFY(row.speaker.isEmpty());
+    row.speaker = "李\\n";
+    QVERIFY(lib.add(row).isEmpty());
+    const QByteArray single = "#!Excerpt-cau-v3\n甲\\\\n乙||书|作者|句子||\n"
+                              "甲\\\\n乙||书|作者|句子||李\\n\n";
+    QCOMPARE(readFile(path), single);
+    row.text = "甲\n乙";
+    QVERIFY(lib.add(row).isEmpty());
+    const auto mixed = single + "甲\\n乙||书|作者|句子||李\\n\n";
+    QVERIFY(lib.exportFile({output}).isEmpty());
+    QCOMPARE(readFile(output), mixed);
+    Library reopened(path);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries(), lib.entries());
+
+    const auto copyPath = dir.filePath("copy.cau");
+    QVERIFY(Files::writeBytes({copyPath}, original));
+    Library copy(copyPath);
+    QVERIFY(copy.load().isEmpty());
+    int count = -1;
+    QVERIFY(copy.importFile(output, {}, count).isEmpty());
+    QCOMPARE(count, 2);
+    QCOMPARE(copy.entries(), lib.entries());
+    QVERIFY(copy.importFile(output, {}, count).isEmpty());
+    QCOMPARE(count, 0);
+    for (const auto *bad : {"甲||||句子||张\n", "#!Excerpt-cau-v2\n甲||||句子||张\n",
+                            "#!Excerpt-cau-v3\n", "#!Excerpt-cau-v3\n甲||||句子|\n",
+                            "#!Excerpt-cau-v3\n甲||||句子||李\n乙||||句子||张|王\n",
+                            "#!Excerpt-cau-v3\n甲\\q||||句子||张\n"}) {
+        QVERIFY(Files::writeBytes({output, true}, bad));
+        QVERIFY(!copy.importFile(output, {}, count).isEmpty());
+        QCOMPARE(count, 0);
+        QCOMPARE(copy.entries(), lib.entries());
+        QCOMPARE(readFile(copyPath), mixed);
+    }
 }
 
 void LibraryTest::multiline()
