@@ -198,14 +198,14 @@ void Assistant::welcome(QVBoxLayout *layout)
     bookRow->addWidget(topic, 1);
     bookRow->addStretch();
     center->addLayout(bookRow);
-    bookSummary = named(label({}, 11), "bookSummary");
-    bookSummary->setAlignment(Qt::AlignCenter);
-    auto colors = bookSummary->palette();
+    emptyBookHint = named(label({}, 11), "emptyBookHint");
+    emptyBookHint->setAlignment(Qt::AlignCenter);
+    auto colors = emptyBookHint->palette();
     auto text = colors.text().color();
     text.setAlpha(170);
     colors.setColor(QPalette::WindowText, text);
-    bookSummary->setPalette(colors);
-    center->addWidget(bookSummary);
+    emptyBookHint->setPalette(colors);
+    center->addWidget(emptyBookHint);
     talk = button("聊聊这本书", "talk");
     Tahoe::setButtonStyle(*talk, Tahoe::Button::Plain);
     center->addWidget(talk, 0, Qt::AlignCenter);
@@ -243,21 +243,18 @@ void Assistant::refreshBooks()
     bookTitle->setText(books.isEmpty() ? "今天想查点什么？" : "想聊哪本书？");
     topic->setVisible(!books.isEmpty());
     talk->setVisible(!books.isEmpty());
+    emptyBookHint->setVisible(books.isEmpty());
+    if (books.isEmpty())
+        emptyBookHint->setText(library.entries().isEmpty() ? "可以直接提问，或选择联网查资料。"
+                                                            : "为摘录填写出处后，就能在这里选择图书。");
     refreshTopic();
 }
 
 void Assistant::refreshTopic()
 {
     const int i = topic->currentIndex();
-    if (i < 0 || i >= books.size()) {
-        bookSummary->setText(library.entries().isEmpty() ? "可以直接提问，或选择联网查资料。"
-                                                       : "为摘录填写出处后，就能在这里选择图书。");
-        return;
-    }
-    const auto &book = books.at(i);
-    topic->setToolTip(Qt::convertFromPlainText(book.label()));
-    const auto author = book.author.isEmpty() || book.namesake ? QString() : book.author + " · ";
-    bookSummary->setText(author + QString("%1 条摘录").arg(book.rows.size()));
+    if (i < 0 || i >= books.size()) return;
+    topic->setToolTip(Qt::convertFromPlainText(books.at(i).label()));
     // Keep the book and its editable draft in sync even when a search mode is selected.
     if (input->isReadOnly()) return;
     if (unchangedBookDraft()) prepareBook(false);

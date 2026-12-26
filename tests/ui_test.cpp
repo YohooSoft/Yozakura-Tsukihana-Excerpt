@@ -590,6 +590,18 @@ void UiTest::random_round()
     }
 }
 
+// The picker and the call to action should be adjacent whenever a book is selected.
+static bool bookPickerIsCompact(Session &s)
+{
+    auto *picker = s.window.findChild<QComboBox *>("topic");
+    auto *talk = s.button("talk");
+    if (!picker || !talk || !picker->isVisible() || !talk->isVisible()) return false;
+    for (auto *label : picker->parentWidget()->findChildren<QLabel *>())
+        if (label->isVisible() && label != s.label("bookTitle")) return false;
+    const int gap = talk->y() - picker->geometry().bottom() - 1;
+    return gap >= 0 && gap <= tsukihana::windows::Tahoe::layoutMetrics(s.window).controlGap + 1;
+}
+
 void UiTest::speaker()
 {
     QTemporaryDir dir;
@@ -652,7 +664,7 @@ void UiTest::speaker()
     auto *books = window.findChild<QComboBox *>("topic");
     QCOMPARE(books->count(), 1);
     QCOMPARE(books->currentText(), "《红楼梦》");
-    QCOMPARE(s.label("bookSummary")->text(), "曹雪芹 · 2 条摘录");
+    QTRY_VERIFY(bookPickerIsCompact(s));
     s.button("talk")->click();
     QVERIFY(window.findChild<QPlainTextEdit *>("question")->toPlainText().contains("贾宝玉"));
     window.findChild<QComboBox *>("aiMode")->setCurrentIndex(2);
@@ -827,12 +839,13 @@ void UiTest::bookPicker()
     QCOMPARE(topic->currentText(), "《红楼梦》");
     QCOMPARE(topic->accessibleName(), "选择图书");
     QCOMPARE(s.label("bookTitle")->text(), "想聊哪本书？");
-    QCOMPARE(s.label("bookSummary")->text(), "曹雪芹 · 2 条摘录");
+    QTRY_VERIFY(bookPickerIsCompact(s));
     QCOMPARE(talk->text(), "聊聊这本书");
     QVERIFY(input->toPlainText().isEmpty());
     talk->click();
     const QString prompt = input->toPlainText();
-    QVERIFY(prompt.contains("《红楼梦》"));
+    QVERIFY(prompt.contains("曹雪芹《红楼梦》"));
+    QVERIFY(prompt.contains("2 条摘录"));
     QVERIFY(prompt.contains("第一条\n第二行"));
     QVERIFY(prompt.contains("贾宝玉"));
     QVERIFY(prompt.contains("同书第二条"));
@@ -841,7 +854,7 @@ void UiTest::bookPicker()
     QVERIFY(server.requests.isEmpty());
     topic->setCurrentIndex(1);
     QCOMPARE(topic->currentText(), "《另一本书》");
-    QCOMPARE(s.label("bookSummary")->text(), "2 条摘录");
+    QTRY_VERIFY(bookPickerIsCompact(s));
     QVERIFY(input->toPlainText().contains("别的书第一条"));
     QVERIFY(input->toPlainText().contains("别的书第二条"));
     QVERIFY(!input->toPlainText().contains("红楼梦"));
@@ -880,6 +893,7 @@ void UiTest::bookDraftGuard()
     auto *input = s.window.findChild<QPlainTextEdit *>("question");
     QCOMPARE(topic->count(), 2);
     QVERIFY(topic->itemText(0).contains("甲") && topic->itemText(1).contains("乙"));
+    QTRY_VERIFY(bookPickerIsCompact(s));
     const int initialHeight = input->height();
     s.button("talk")->click();
     QVERIFY(input->textCursor().hasSelection());
@@ -929,7 +943,8 @@ void UiTest::bookRefresh()
     QVERIFY(s.window.setCurrentPage("assistant"));
     QCOMPARE(topic->count(), 0);
     QVERIFY(!topic->isVisible() && !talk->isVisible());
-    QVERIFY(s.label("bookSummary")->text().contains("出处"));
+    QVERIFY(s.label("emptyBookHint") && s.label("emptyBookHint")->isVisible());
+    QVERIFY(s.label("emptyBookHint")->text().contains("出处"));
     QVERIFY(s.window.setCurrentPage("library"));
     QVERIFY(add("前一部", "旧名"));
     QVERIFY(add("另一本", "重命名"));
@@ -953,7 +968,7 @@ void UiTest::bookRefresh()
     QCOMPARE(topic->count(), 2);
     QCOMPARE(topic->currentIndex(), 1);
     QCOMPARE(topic->currentText(), "《目标》");
-    QCOMPARE(s.label("bookSummary")->text(), "2 条摘录");
+    QTRY_VERIFY(bookPickerIsCompact(s));
     QVERIFY(input->toPlainText().contains("目标内容"));
     QVERIFY(input->toPlainText().contains("新添段落"));
     QVERIFY(!input->toPlainText().contains("前一部"));

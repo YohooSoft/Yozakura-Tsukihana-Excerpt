@@ -49,7 +49,7 @@ private:
     tsukihana::windows::DataBinding *fields;
     tsukihana::windows::Presentation *connection;
     QWidget *intro, *tools;
-    QLabel *bookTitle, *bookSummary, *provider;
+    QLabel *bookTitle, *emptyBookHint, *provider;
     QPushButton *talk;
     QList<Book> books;
     QString preparedBook;
