@@ -1,8 +1,10 @@
 #pragma once
 
-#include "library.h"
+#include "books.h"
 #include "research.h"
 #include <QJsonArray>
+#include <QTextCursor>
+#include <array>
 #include <functional>
 class QPushButton;
 class QLabel;
@@ -25,7 +27,12 @@ signals:
 private:
     void settings();
     void welcome(QVBoxLayout *layout);
+    void refreshBooks();
     void refreshTopic();
+    void prepareBook(bool userRequested);
+    void switchMode(int index);
+    void sizeQuestion(bool expanded);
+    bool unchangedBookDraft() const;
     void updateAction();
     void hint();
     void showResult();
@@ -42,7 +49,11 @@ private:
     tsukihana::windows::DataBinding *fields;
     tsukihana::windows::Presentation *connection;
     QWidget *intro, *tools;
-    QLabel *quote, *provider;
+    QLabel *bookTitle, *bookSummary, *provider;
+    QPushButton *talk;
+    QList<Book> books;
+    QString preparedBook;
+    std::array<QTextCursor, 3> drafts;
     QPushButton *modelButton, *plus;
     QComboBox *topic;
     QPlainTextEdit *transcript, *input;

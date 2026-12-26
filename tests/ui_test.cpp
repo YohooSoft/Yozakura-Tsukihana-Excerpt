@@ -43,6 +43,13 @@ private slots:
     void speaker();
     void pdfBatch();
     void assistant();
+    void bookPicker();
+    void bookDraftGuard();
+    void bookRefresh();
+    void bookMode_data();
+    void bookMode();
+    void bookUndo_data();
+    void bookUndo();
     void assistantSafety();
     void classification();
     void guard();
@@ -642,8 +649,12 @@ void UiTest::speaker()
     QCOMPARE(results->count(), 2);
 
     QVERIFY(window.setCurrentPage("assistant"));
-    QCOMPARE(window.findChild<QComboBox *>("topic")->currentText(), "曹雪芹《红楼梦》");
-    QVERIFY(s.label("topicQuote")->text().contains("—— 贾宝玉"));
+    auto *books = window.findChild<QComboBox *>("topic");
+    QCOMPARE(books->count(), 1);
+    QCOMPARE(books->currentText(), "《红楼梦》");
+    QCOMPARE(s.label("bookSummary")->text(), "曹雪芹 · 2 条摘录");
+    s.button("talk")->click();
+    QVERIFY(window.findChild<QPlainTextEdit *>("question")->toPlainText().contains("贾宝玉"));
     window.findChild<QComboBox *>("aiMode")->setCurrentIndex(2);
     window.findChild<QPlainTextEdit *>("question")->setPlainText("贾宝玉");
     s.button("send")->click();
@@ -788,6 +799,292 @@ void UiTest::assistant()
     s.edit("ai_endpoint")->setText("https://example.org/v1");
     QVERIFY(s.edit("ai_key")->text().isEmpty());
     QVERIFY(output->toPlainText().isEmpty());
+}
+
+void UiTest::bookPicker()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QVERIFY(s.library.load().isEmpty());
+    QVERIFY(s.library.add({"不属于任何书", "主题不是书", "", "某作者", "句子", {}}).isEmpty());
+    QVERIFY(s.library.add({"第一条\n第二行", {}, "红楼梦", "曹雪芹", "句子", "个人意思", "贾宝玉",
+                           {"私人标签"}, "个人译文", "中文"}).isEmpty());
+    QVERIFY(s.library.add({"别的书第一条", {}, "另一本书.pdf · 第 1 页", {}, "句子", {}}).isEmpty());
+    QVERIFY(s.library.add({"同书第二条", {}, "《红楼梦》", "曹雪芹", "句子", {}}).isEmpty());
+    QVERIFY(s.library.add({"别的书第二条", {}, "另一本书.pdf · 第 8 页", {}, "句子", {}}).isEmpty());
+    s.show();
+    s.edit("ai_endpoint")->setText(server.base());
+    s.edit("ai_model")->setText("mock");
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    auto *topic = s.window.findChild<QComboBox *>("topic");
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    auto *output = s.window.findChild<QPlainTextEdit *>("conversation");
+    auto *talk = s.button("talk");
+    QVERIFY(topic && talk && input);
+    QCOMPARE(topic->count(), 2);
+    QCOMPARE(topic->currentText(), "《红楼梦》");
+    QCOMPARE(topic->accessibleName(), "选择图书");
+    QCOMPARE(s.label("bookTitle")->text(), "想聊哪本书？");
+    QCOMPARE(s.label("bookSummary")->text(), "曹雪芹 · 2 条摘录");
+    QCOMPARE(talk->text(), "聊聊这本书");
+    QVERIFY(input->toPlainText().isEmpty());
+    talk->click();
+    const QString prompt = input->toPlainText();
+    QVERIFY(prompt.contains("《红楼梦》"));
+    QVERIFY(prompt.contains("第一条\n第二行"));
+    QVERIFY(prompt.contains("贾宝玉"));
+    QVERIFY(prompt.contains("同书第二条"));
+    for (const auto *other : {"别的书", "不属于任何书", "个人意思", "私人标签", "个人译文"})
+        QVERIFY(!prompt.contains(other));
+    QVERIFY(server.requests.isEmpty());
+    topic->setCurrentIndex(1);
+    QCOMPARE(topic->currentText(), "《另一本书》");
+    QCOMPARE(s.label("bookSummary")->text(), "2 条摘录");
+    QVERIFY(input->toPlainText().contains("别的书第一条"));
+    QVERIFY(input->toPlainText().contains("别的书第二条"));
+    QVERIFY(!input->toPlainText().contains("红楼梦"));
+    QVERIFY(server.requests.isEmpty());
+    s.button("send")->click();
+    QTRY_VERIFY(output->toPlainText().contains("你好"));
+    QCOMPARE(server.requests.size(), 1);
+    QVERIFY(server.requests.first().contains("另一本书"));
+    QVERIFY(server.requests.first().contains("别的书第二条"));
+    QVERIFY(!server.requests.first().contains("同书第二条"));
+    s.button("newChat")->click();
+    topic->setCurrentIndex(0);
+    talk->click();
+    s.button("send")->click();
+    QTRY_COMPARE(server.requests.size(), 2);
+    QTRY_VERIFY(!input->isReadOnly());
+    QVERIFY(!server.requests.last().contains("另一本书"));
+    QVERIFY(server.requests.last().contains("同书第二条"));
+    QVERIFY(!server.requests.last().contains("个人译文"));
+}
+
+void UiTest::bookDraftGuard()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QVERIFY(s.library.load().isEmpty());
+    QVERIFY(s.library.add({"甲的文字", {}, "同名", "甲", "句子", {}}).isEmpty());
+    QVERIFY(s.library.add({"乙的文字", {}, "同名", "乙", "句子", {}}).isEmpty());
+    s.show();
+    s.edit("ai_search")->setText(server.base());
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    auto *topic = s.window.findChild<QComboBox *>("topic");
+    auto *mode = s.window.findChild<QComboBox *>("aiMode");
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    QCOMPARE(topic->count(), 2);
+    QVERIFY(topic->itemText(0).contains("甲") && topic->itemText(1).contains("乙"));
+    const int initialHeight = input->height();
+    s.button("talk")->click();
+    QVERIFY(input->textCursor().hasSelection());
+    QVERIFY(input->height() > initialHeight);
+    input->insertPlainText("我自己的问题");
+    const auto mine = input->toPlainText();
+    QVERIFY(mine.startsWith("我自己的问题\n甲《同名》"));
+    QVERIFY(mine.contains("甲的文字"));
+    QVERIFY(!mine.contains("乙的文字"));
+    topic->setCurrentIndex(1);
+    QCOMPARE(input->toPlainText(), mine);
+    QVERIFY(decide(s, "talk", false));
+    QCOMPARE(input->toPlainText(), mine);
+    mode->setCurrentIndex(1);
+    s.button("send")->click();
+    QVERIFY(!input->isReadOnly());
+    QVERIFY(s.label("aiStatus")->text().contains("搜索词"));
+    QVERIFY(input->toPlainText().isEmpty());
+    mode->setCurrentIndex(0);
+    QCOMPARE(input->toPlainText(), mine);
+    QVERIFY(decide(s, "talk"));
+    QVERIFY(!input->toPlainText().contains("甲的文字"));
+    QVERIFY(input->toPlainText().contains("乙的文字"));
+    input->clear();
+    QCOMPARE(input->height(), initialHeight);
+    QVERIFY(s.label("aiStatus")->text().isEmpty());
+    QVERIFY(server.requests.isEmpty());
+}
+
+void UiTest::bookRefresh()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    s.show();
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    auto *topic = s.window.findChild<QComboBox *>("topic");
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    auto *talk = s.button("talk");
+    QVERIFY(!topic->isVisible() && !talk->isVisible());
+    QVERIFY(!input->isReadOnly());
+    auto add = [&](const QString &text, const QString &source) {
+        return s.library.add({text, "话题", source, {}, "句子", {}}).isEmpty();
+    };
+    QVERIFY(s.window.setCurrentPage("library"));
+    QVERIFY(add("无来源", {}));
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    QCOMPARE(topic->count(), 0);
+    QVERIFY(!topic->isVisible() && !talk->isVisible());
+    QVERIFY(s.label("bookSummary")->text().contains("出处"));
+    QVERIFY(s.window.setCurrentPage("library"));
+    QVERIFY(add("前一部", "旧名"));
+    QVERIFY(add("另一本", "重命名"));
+    QVERIFY(add("目标内容", "目标"));
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    QVERIFY(topic->isVisible() && talk->isVisible());
+    QCOMPARE(topic->count(), 3);
+    topic->setCurrentIndex(2);
+    talk->click();
+    auto rename = [&](int row, QString title) {
+        const auto before = s.library.entries().at(row);
+        auto after = before;
+        after.source = title;
+        BatchResult result;
+        return s.library.batch({{row, before, after}}, result, true).isEmpty();
+    };
+    QVERIFY(s.window.setCurrentPage("batch"));
+    QVERIFY(rename(1, "重命名"));
+    QVERIFY(add("新添段落", "《目标》"));
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    QCOMPARE(topic->count(), 2);
+    QCOMPARE(topic->currentIndex(), 1);
+    QCOMPARE(topic->currentText(), "《目标》");
+    QCOMPARE(s.label("bookSummary")->text(), "2 条摘录");
+    QVERIFY(input->toPlainText().contains("目标内容"));
+    QVERIFY(input->toPlainText().contains("新添段落"));
+    QVERIFY(!input->toPlainText().contains("前一部"));
+    QVERIFY(s.window.setCurrentPage("batch"));
+    QVERIFY(rename(3, "改名"));
+    QVERIFY(rename(4, "改名"));
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    QVERIFY(input->toPlainText().isEmpty());
+    QCOMPARE(topic->findText("《目标》"), -1);
+    QCOMPARE(topic->count(), 2);
+    QCOMPARE(topic->itemText(1), "《改名》");
+}
+
+void UiTest::bookMode_data()
+{
+    QTest::addColumn<int>("searchMode");
+    QTest::newRow("web") << 1;
+    QTest::newRow("local") << 2;
+}
+
+void UiTest::bookMode()
+{
+    QFETCH(int, searchMode);
+    QTemporaryDir dir;
+    Session s(dir);
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QVERIFY(s.library.load().isEmpty());
+    QVERIFY(s.library.add({"甲的摘录", {}, "甲书", {}, "句子", {}}).isEmpty());
+    QVERIFY(s.library.add({"乙的摘录", {}, "乙书", {}, "句子", {}}).isEmpty());
+    s.show();
+    s.edit("ai_endpoint")->setText(server.base());
+    s.edit("ai_model")->setText("mock");
+    s.edit("ai_search")->setText(server.base());
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    auto *topic = s.window.findChild<QComboBox *>("topic");
+    auto *mode = s.window.findChild<QComboBox *>("aiMode");
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    s.button("talk")->click();
+    QVERIFY(input->toPlainText().contains("甲的摘录"));
+    mode->setCurrentIndex(searchMode);
+    topic->setCurrentIndex(1);
+    QCOMPARE(mode->currentIndex(), searchMode);
+    s.button("send")->click();
+    QVERIFY(!input->isReadOnly());
+    QVERIFY(s.label("aiStatus")->text().contains("搜索词"));
+    mode->setCurrentIndex(0);
+    QVERIFY(server.requests.isEmpty());
+    QCOMPARE(topic->currentText(), "《乙书》");
+    s.button("send")->click();
+    QTRY_COMPARE(server.requests.size(), 1);
+    const auto request = server.requests.first();
+    QVERIFY(request.contains("《乙书》"));
+    QVERIFY(request.contains("乙的摘录"));
+    QVERIFY(!request.contains("甲的摘录"));
+    QTRY_VERIFY(!input->isReadOnly());
+    s.button("newChat")->click();
+    s.button("talk")->click();
+    input->insertPlainText("带着自己的问题");
+    const auto custom = input->toPlainText();
+    mode->setCurrentIndex(searchMode);
+    topic->setCurrentIndex(0);
+    mode->setCurrentIndex(0);
+    QCOMPARE(input->toPlainText(), custom);
+    QCOMPARE(server.requests.size(), 1);
+}
+
+void UiTest::bookUndo_data()
+{
+    QTest::addColumn<bool>("edit");
+    QTest::newRow("prepared") << false;
+    QTest::newRow("custom") << true;
+}
+
+void UiTest::bookUndo()
+{
+    QFETCH(bool, edit);
+    QTemporaryDir dir;
+    Session s(dir);
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QVERIFY(s.library.load().isEmpty());
+    QVERIFY(s.library.add({"PRIVATE-SAMPLE\n仅供阅读", {}, "书名", {}, "句子", {}}).isEmpty());
+    s.show();
+    s.edit("ai_search")->setText(server.base());
+    server.respond = [](const auto &) {
+        return http(R"({"results":[{"title":"公开资料","url":"https://example.org/read","content":"资料"}]})");
+    };
+    QVERIFY(s.window.setCurrentPage("assistant"));
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    auto *mode = s.window.findChild<QComboBox *>("aiMode");
+    s.button("talk")->click();
+    if (edit) input->insertPlainText("我改了问题");
+    const auto prompt = input->toPlainText();
+    QTest::keyClick(input, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(input, Qt::Key_Delete);
+    QVERIFY(input->document()->isEmpty());
+    QTest::keyClick(input, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(input->toPlainText(), prompt);
+    mode->setCurrentIndex(1);
+    s.button("send")->click();
+    QTest::qWait(150);
+    QVERIFY(server.requests.isEmpty());
+    QVERIFY(input->document()->isEmpty());
+    QTest::keyClick(input, Qt::Key_Z, Qt::ControlModifier);
+    QVERIFY(input->document()->isEmpty());
+    mode->setCurrentIndex(2);
+    input->insertPlainText("本地私有查询");
+    mode->setCurrentIndex(1);
+    QVERIFY(input->document()->isEmpty());
+    mode->setCurrentIndex(0);
+    QCOMPARE(input->toPlainText(), prompt);
+    mode->setCurrentIndex(2);
+    QCOMPARE(input->toPlainText(), "本地私有查询");
+    mode->setCurrentIndex(1);
+    input->insertPlainText("publicquery");
+    s.button("send")->click();
+    QTRY_COMPARE(server.requests.size(), 1);
+    QTRY_VERIFY(!input->isReadOnly());
+    const auto request = QUrl::fromPercentEncoding(server.requests.first());
+    QVERIFY(request.contains("publicquery"));
+    QVERIFY(!request.contains("PRIVATE-SAMPLE"));
+    QVERIFY(!request.contains("本地私有查询"));
+    mode->setCurrentIndex(0);
+    QCOMPARE(input->toPlainText(), prompt);
+    s.button("newChat")->click();
+    for (int i : {0, 1, 2}) {
+        mode->setCurrentIndex(i);
+        QTest::keyClick(input, Qt::Key_Z, Qt::ControlModifier);
+        QVERIFY(input->document()->isEmpty());
+    }
 }
 
 void UiTest::assistantSafety()

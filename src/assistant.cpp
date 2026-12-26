@@ -8,7 +8,7 @@
 #include <QPlainTextEdit>
 #include <QSettings>
 #include <QUrl>
-#include <QTextCursor>
+#include <QPlainTextDocumentLayout>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -80,8 +80,16 @@ Assistant::Assistant(WorkspaceWindow &host, Library &data, QVBoxLayout *layout,
     auto font = input->font();
     font.setPixelSize(16);
     input->setFont(font);
-    input->document()->setDocumentMargin(m.controlGap);
-    input->setFixedHeight(input->fontMetrics().lineSpacing()*2+2*m.controlGap+4);
+    // Each destination owns its text and undo stack. A search must never inherit chat content.
+    for (auto &cursor : drafts) {
+        auto *document = new QTextDocument(input);
+        document->setDocumentLayout(new QPlainTextDocumentLayout(document));
+        document->setDefaultFont(font);
+        document->setDocumentMargin(m.controlGap);
+        cursor = QTextCursor(document);
+    }
+    input->setDocument(drafts[Chat].document());
+    sizeQuestion(false);
     box->addWidget(input);
     auto *bar = new QHBoxLayout;
     bar->setSpacing(m.labelGap);
@@ -120,14 +128,25 @@ Assistant::Assistant(WorkspaceWindow &host, Library &data, QVBoxLayout *layout,
         menu.addAction("批量整理",this,[this] { window.setCurrentPage("batch"); });
         menu.exec(plus->mapToGlobal(QPoint(0,-menu.sizeHint().height())));
     });
-    connect(input,&QPlainTextEdit::textChanged,this,&Assistant::updateAction);
+    connect(input, &QPlainTextEdit::textChanged, this, [this] {
+        auto *doc = input->document();
+        if (doc == drafts[Chat].document() && !preparedBook.isEmpty()) {
+            if (doc->isEmpty() && !doc->isUndoAvailable()) preparedBook.clear();
+            sizeQuestion(!doc->isEmpty());
+            if (doc->isEmpty()) hint();
+        }
+        updateAction();
+    });
     auto *submit = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Return),input);
     connect(submit,&QShortcut::activated,run,&QPushButton::click);
+    refreshBooks();
     hint();
-    connect(mode,&QComboBox::currentIndexChanged,this,&Assistant::hint);
+    connect(mode, &QComboBox::currentIndexChanged, this, &Assistant::switchMode);
     connect(clear, &QPushButton::clicked, this, [this] {
         reset();
-        input->clear();
+        preparedBook.clear();
+        for (auto &draft : drafts) draft.document()->clear();
+        sizeQuestion(false);
         hint();
     });
     connect(transcript, &QPlainTextEdit::copyAvailable, save, &QPushButton::setEnabled);
@@ -162,83 +181,156 @@ void Assistant::welcome(QVBoxLayout *layout)
     center->setContentsMargins(0,0,0,0);
     center->setSpacing(Tahoe::layoutMetrics(window).controlGap);
     center->addStretch(5);
-    auto *title = label("想聊哪条摘录？", 19, true);
-    title->setAlignment(Qt::AlignCenter);
-    center->addWidget(title);
-    topic = named(new Composer::Picker(true),"topic");
-    topic->setAccessibleName("选择摘录");
+    bookTitle = named(label({}, 19, true), "bookTitle");
+    bookTitle->setAlignment(Qt::AlignCenter);
+    center->addWidget(bookTitle);
+    topic = named(new Composer::Picker(true), "topic");
+    topic->setAccessibleName("选择图书");
     auto f = topic->font();
     f.setPixelSize(22);
     topic->setFont(f);
     topic->setMinimumHeight(topic->fontMetrics().height()+8);
-    center->addWidget(topic);
-    quote = named(label({},11),"topicQuote");
-    quote->setAlignment(Qt::AlignCenter);
-    auto colors = quote->palette();
+    // Bound the popup as well as the control, keeping both over the title.
+    topic->setMaximumWidth(topic->fontMetrics().height() * 15);
+    topic->setMaxVisibleItems(9);
+    auto *bookRow = new QHBoxLayout;
+    bookRow->addStretch();
+    bookRow->addWidget(topic, 1);
+    bookRow->addStretch();
+    center->addLayout(bookRow);
+    bookSummary = named(label({}, 11), "bookSummary");
+    bookSummary->setAlignment(Qt::AlignCenter);
+    auto colors = bookSummary->palette();
     auto text = colors.text().color();
     text.setAlpha(170);
-    colors.setColor(QPalette::WindowText,text);
-    quote->setPalette(colors);
-    center->addWidget(quote);
-    auto *talk = button("聊聊这条", "talk");
-    Tahoe::setButtonStyle(*talk,Tahoe::Button::Plain);
-    center->addWidget(talk,0,Qt::AlignCenter);
+    colors.setColor(QPalette::WindowText, text);
+    bookSummary->setPalette(colors);
+    center->addWidget(bookSummary);
+    talk = button("聊聊这本书", "talk");
+    Tahoe::setButtonStyle(*talk, Tahoe::Button::Plain);
+    center->addWidget(talk, 0, Qt::AlignCenter);
     center->addStretch(5);
     layout->addWidget(intro, 1);
-    connect(talk,&QPushButton::clicked,this,[this] {
-        const int i = topic->currentIndex();
-        if (i >= 0 && i < library.entries().size()) discuss(library.entries().at(i));
-    });
-    connect(topic,&QComboBox::currentIndexChanged,this,&Assistant::refreshTopic);
-    auto refresh = [this,title,talk] {
-        const auto &rows = library.entries();
-        const int selected = topic->currentIndex();
-        QSignalBlocker block(topic);
-        topic->clear();
-        for (const auto &entry : rows) {
-            QString name = entry.citation();
-            if (name.isEmpty()) name = entry.theme;
-            if (name.isEmpty()) name = entry.text.left(30).simplified();
-            topic->addItem(topic->fontMetrics().elidedText(name,Qt::ElideRight,290));
-        }
-        if (selected >= 0 && selected < rows.size()) topic->setCurrentIndex(selected);
-        title->setText(rows.isEmpty() ? "今天想查点什么？" : "想聊哪条摘录？");
-        talk->setVisible(!rows.isEmpty());
-        topic->setVisible(!rows.isEmpty());
-        refreshTopic();
-    };
-    connect(&window,&WorkspaceWindow::currentPageChanged,this,[this,refresh](const QString &id) {
+    connect(talk, &QPushButton::clicked, this, [this] { prepareBook(true); });
+    connect(topic, &QComboBox::currentIndexChanged, this, &Assistant::refreshTopic);
+    connect(&window, &WorkspaceWindow::currentPageChanged, this, [this](const QString &id) {
         window.setWindowTitle(id == "assistant" ? "AI 助手" : "摘录");
-        if (id == "assistant") refresh();
+        if (id == "assistant") refreshBooks();
     });
-    refresh();
+}
+
+void Assistant::refreshBooks()
+{
+    // Rows may have been merged, reordered or renamed in the batch editor.
+    const int previous = topic->currentIndex();
+    const Book selected = books.value(previous);
+    books = collectBooks(library.entries());
+    QSignalBlocker block(topic);
+    topic->clear();
+    int match = -1;
+    for (int i = 0; i < books.size(); ++i) {
+        const auto &book = books.at(i);
+        topic->addItem(book.label());
+        topic->setItemData(i, Qt::convertFromPlainText(book.label()), Qt::ToolTipRole);
+        if (book.title == selected.title && book.author == selected.author) match = i;
+    }
+    if (match >= 0) topic->setCurrentIndex(match);
+    else if (previous >= 0 && unchangedBookDraft() && !input->isReadOnly()) {
+        drafts[Chat].document()->clear();
+        preparedBook.clear();
+        status->setText("原先选择的图书已变化，请重新选择。");
+    }
+    bookTitle->setText(books.isEmpty() ? "今天想查点什么？" : "想聊哪本书？");
+    topic->setVisible(!books.isEmpty());
+    talk->setVisible(!books.isEmpty());
+    refreshTopic();
 }
 
 void Assistant::refreshTopic()
 {
-    const auto &rows = library.entries();
     const int i = topic->currentIndex();
-    if (i < 0 || i >= rows.size()) {
-        quote->setText("可以直接提问，或选择联网查资料。");
+    if (i < 0 || i >= books.size()) {
+        bookSummary->setText(library.entries().isEmpty() ? "可以直接提问，或选择联网查资料。"
+                                                       : "为摘录填写出处后，就能在这里选择图书。");
         return;
     }
-    const auto &entry = rows.at(i);
-    auto preview = entry.text.left(70).simplified();
-    if (!preview.isEmpty() && preview.back().isHighSurrogate()) preview.chop(1);
-    if (entry.text.size() > 70) preview += "…";
-    const auto signature = entry.signature();
-    if (!signature.isEmpty()) preview += "\n" + signature.left(48);
-    quote->setText(preview);
+    const auto &book = books.at(i);
+    topic->setToolTip(Qt::convertFromPlainText(book.label()));
+    const auto author = book.author.isEmpty() || book.namesake ? QString() : book.author + " · ";
+    bookSummary->setText(author + QString("%1 条摘录").arg(book.rows.size()));
+    // Keep the book and its editable draft in sync even when a search mode is selected.
+    if (input->isReadOnly()) return;
+    if (unchangedBookDraft()) prepareBook(false);
+    else if (!preparedBook.isEmpty()) hint();
+}
+
+void Assistant::switchMode(int index)
+{
+    if (index < 0 || index >= int(drafts.size())) return;
+    for (auto &cursor : drafts) {
+        if (cursor.document() == input->document()) cursor = input->textCursor();
+    }
+    const auto &current = drafts.at(index);
+    QSignalBlocker block(input);
+    input->setDocument(current.document());
+    input->setTextCursor(current);
+    sizeQuestion(index == Chat && !preparedBook.isEmpty() && !current.document()->isEmpty());
+    hint();
+}
+
+void Assistant::sizeQuestion(bool expanded)
+{
+    const auto margin = Tahoe::layoutMetrics(window).controlGap;
+    const int height = expanded ? input->fontMetrics().height() * 7 : input->fontMetrics().lineSpacing() * 2;
+    input->setFixedHeight(height + 2 * margin + 4);
+}
+
+bool Assistant::unchangedBookDraft() const
+{
+    return !preparedBook.isEmpty() && drafts[Chat].document()->toPlainText() == preparedBook;
+}
+
+void Assistant::prepareBook(bool userRequested)
+{
+    const int i = topic->currentIndex();
+    if (i < 0 || i >= books.size() || input->isReadOnly()) return;
+    const auto &book = books.at(i);
+    const auto draft = bookDraft(book, library.entries());
+    if (draft.isEmpty()) return;
+    auto *document = drafts[Chat].document();
+    if (userRequested) {
+        if (!document->isEmpty() && !unchangedBookDraft() &&
+            !Dialogs::confirm(&window, "替换当前草稿？",
+                "将用" + book.label() + "的提问和摘录替换输入框里的内容。", "替换", true)) return;
+        mode->setCurrentIndex(Chat);
+    }
+    if (draft != preparedBook || !unchangedBookDraft()) {
+        document->setPlainText(draft);
+        preparedBook = document->toPlainText();
+        auto &cursor = drafts[Chat];
+        cursor = QTextCursor(document);
+        cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+        if (input->document() == document) {
+            sizeQuestion(true);
+            input->setTextCursor(cursor);
+        }
+    }
+    if (userRequested) input->setFocus();
+    hint();
 }
 
 void Assistant::hint()
 {
     const auto search = fields->value("search").toString().trimmed();
     const bool chat = mode->currentIndex() == Chat;
-    input->setPlaceholderText(chat ? "聊聊摘录，或提出问题" : "输入搜索词");
-    if (chat) status->clear();
+    input->setPlaceholderText(chat ? "输入想讨论的问题" : "输入搜索词");
+    if (chat && unchangedBookDraft())
+        status->setText("可改写第一行问题，核对摘录后发送。");
+    else if (chat && !preparedBook.isEmpty() && !input->document()->isEmpty())
+        status->setText("已保留你改过的草稿。点「聊聊这本书」可重新选择引用。");
+    else if (chat) status->clear();
     else if (mode->currentIndex() == Local)
-        status->setText("仅在本机搜索，解读前会请你确认。");
+        status->setText("搜索词仅在本机使用，解读前会请你确认。");
     else
         status->setText(search.isEmpty() ? "仅将搜索词发送至中文维基百科和 Crossref。"
                                          : "仅将搜索词发送至 " + QUrl(search).host());
@@ -387,7 +479,7 @@ void Assistant::reset()
 void Assistant::discuss(const Entry &entry)
 {
     window.setCurrentPage("assistant");
-    if (input->isReadOnly() || !input->toPlainText().isEmpty()) {
+    if (input->isReadOnly() || !drafts[Chat].document()->isEmpty()) {
         status->setText("请先完成当前问题，再从摘录库提问。");
         return;
     }
@@ -401,6 +493,8 @@ void Assistant::setBusy(bool busy)
 {
     connection->setEnabled(!busy);
     modelButton->setEnabled(!busy);
+    topic->setEnabled(!busy);
+    talk->setEnabled(!busy);
     plus->setEnabled(!busy);
     clear->setEnabled(!busy);
     explain->setEnabled(!busy);
@@ -477,7 +571,11 @@ void Assistant::answer(const QString &text, const QString &error)
 {
     setBusy(false);
     if (!error.isEmpty() || text.isEmpty()) {
-        status->setText(error.isEmpty() ? "没有收到结果。" : error);
+        auto notice = error.isEmpty() ? QString("没有收到结果。") : error;
+        if (mode->currentIndex() == Chat && unchangedBookDraft() &&
+            bookDraft(books.value(topic->currentIndex()), library.entries()) != preparedBook)
+            notice += "书目已变化，保留了先前的草稿，请核对后再发送。";
+        status->setText(notice);
         return;
     }
     showResult();
