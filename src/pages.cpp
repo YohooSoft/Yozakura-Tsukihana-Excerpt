@@ -1,3 +1,4 @@
+#include "annotations.h"
 #include "pagewidgets.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -6,6 +7,7 @@
 #include "batchpage.h"
 #include "pages.h"
 #include <QAction>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
@@ -52,7 +54,7 @@ QIcon assistantIcon(const QWidget &window)
 
 class EntryView : public QWidget {
 public:
-    explicit EntryView(const QString &prefix)
+    explicit EntryView(const QString &prefix, std::function<void(QString)> selectTag = {})
     {
         auto *box = new QVBoxLayout(this);
         const auto m = Tahoe::layoutMetrics(*this);
@@ -78,10 +80,31 @@ public:
         box->addLayout(attribution);
         meaning = named(label({}, 11), prefix + "Meaning");
         box->addWidget(meaning);
+        translated = new QWidget;
+        auto *block = new QVBoxLayout(translated);
+        block->setContentsMargins(0,0,0,0);
+        block->setSpacing(m.labelGap);
+        language = named(label({}), prefix + "TranslationLabel");
+        translation = named(label({}, 12), prefix + "Translation");
+        block->addWidget(language);
+        block->addWidget(translation);
+        box->addWidget(translated);
+        tags = named(label({}), prefix + "Tags");
+        if (selectTag) {
+            tags->setTextFormat(Qt::RichText);
+            tags->setTextInteractionFlags(Qt::TextBrowserInteraction);
+            tags->setOpenExternalLinks(false);
+            connect(tags, &QLabel::linkActivated, this, [this,selectTag](const QString &value) {
+                bool ok;
+                const int i = value.toInt(&ok);
+                if (ok && i >= 0 && i < tagNames.size()) selectTag(tagNames.at(i));
+            });
+        }
+        box->addWidget(tags);
         box->addStretch();
-        for (auto *part : {category, text, speaker, citation, meaning})
+        for (auto *part : {category, text, speaker, citation, meaning, translation})
             part->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
-        for (auto *part : {category, citation}) {
+        for (auto *part : {category, citation, language}) {
             auto colors = part->palette();
             auto tone = colors.color(QPalette::WindowText);
             tone.setAlpha(175);
@@ -105,11 +128,25 @@ public:
         citation->setVisible(!citation->text().isEmpty());
         meaning->setText(row.meaning);
         meaning->setVisible(!row.meaning.isEmpty());
+        translation->setText(row.translation);
+        translated->setVisible(!row.translation.isEmpty());
+        language->setText(row.translationLanguage.isEmpty() ? "译文" : "译文 · " + row.translationLanguage);
+        tagNames = row.tags;
+        QStringList labels;
+        for (int i = 0; i < tagNames.size(); ++i) {
+            const auto tag = "#" + tagNames.at(i);
+            labels << (tags->textFormat() == Qt::RichText ?
+                QString("<a href=\"%1\" style=\"text-decoration:none\">%2</a>").arg(i).arg(tag.toHtmlEscaped()) : tag);
+        }
+        tags->setText(labels.join(tags->textFormat() == Qt::RichText ? " &nbsp; " : "   "));
+        tags->setVisible(!tagNames.isEmpty());
         setVisible(entry != nullptr);
     }
 
 private:
-    QLabel *category, *text, *speaker, *citation, *meaning;
+    QLabel *category, *text, *speaker, *citation, *meaning, *language, *translation, *tags;
+    QWidget *translated;
+    QStringList tagNames;
 };
 
 class Pages : public QObject {
@@ -121,15 +158,21 @@ public:
         assistant = new Assistant(window, library, page("assistant", "AI 助手", ToolIcon::Inspector),
             [this](const QString &text) {
                 if (draft->snapshot() != initial) return false;
+                // Transferring a local search result is not consent to send it to the model.
+                const bool wasAutomatic = notes->automatic->isChecked();
+                notes->automatic->setChecked(false);
                 draft->setValue("text", text);
                 draft->setValue("author", QString());
                 draft->setValue("speaker", QString());
                 draft->setValue("source", QString());
                 draft->setValue("type", "知识笔记");
                 window.setCurrentPage("capture");
+                if (wasAutomatic)
+                    status->setText("已关闭自动生成。选文未发送，如需处理请点「AI 生成」。");
                 fields["text"]->setFocus();
                 return true;
             });
+        generation = new CaptureGeneration(window, *assistant, *draft, *notes, *status);
         batch = new BatchPage(window, library, *assistant, page("batch", "批量整理", ToolIcon::Sort),
             [this] { return matches; }, [this] {
                 round.clear();
@@ -176,7 +219,7 @@ private:
             const auto top = qMax(window.toolBar()->sizeHint().height(),2*m.pageInset)+m.groupGap;
             layout->setContentsMargins(m.pageInset+m.controlGap, top, m.pageInset+m.controlGap,m.labelGap);
         }
-        if (id != "library" && id != "assistant") layout->addWidget(label(title, 15, true));
+        if (id != "library" && id != "assistant" && id != "capture") layout->addWidget(label(title, 15, true));
         return layout;
     }
 
@@ -193,14 +236,17 @@ private:
         query->setMinimumWidth(80);
         bar->addWidget(query, 1);
         layout->addLayout(bar);
-        auto *toggle = new Disclosure("筛选");
+        auto *toggle = named(new Disclosure("筛选"), "filterToggle");
         auto *filters = new RecordFields;
         for (const auto &item : QList<QPair<QString,QString>>{
                  {"filterTheme","主题"}, {"filterSource","出处"}, {"filterAuthor","作者"},
-                 {"filterSpeaker","说话人"}, {"filterMeaning","意思"}}) {
+                 {"filterSpeaker","说话人"}, {"filterMeaning","意思"},
+                 {"filterTags","标签"}, {"filterTranslation","译文"}}) {
             auto *edit = named(item.first == "filterSource" ? new SourceEdit : new QLineEdit, item.first);
             edit->setMaxLength(std::numeric_limits<int>::max());
             edit->setAccessibleName(item.second);
+            if (item.first == "filterTags") edit->setPlaceholderText("多个标签用逗号分隔");
+            if (item.first == "filterTranslation") edit->setPlaceholderText("输入译文片段");
             filters->add(item.second, edit);
             criteria.insert(item.first, edit);
             connect(edit, &QLineEdit::textChanged, this, [this] { search(); });
@@ -232,7 +278,10 @@ private:
         palette.setColor(QPalette::Highlight, palette.color(QPalette::AlternateBase));
         palette.setColor(QPalette::HighlightedText, palette.color(QPalette::Text));
         results->setPalette(palette);
-        detail = new EntryView("detail");
+        detail = new EntryView("detail", [this,toggle](const QString &tag) {
+            criteria["filterTags"]->setText(tag);
+            toggle->setChecked(true);
+        });
         auto *split = new QBoxLayout(QBoxLayout::LeftToRight);
         split->setSpacing(Tahoe::layoutMetrics(window).pageInset);
         split->addWidget(results, 2);
@@ -328,6 +377,8 @@ private:
         filter.author = criteria["filterAuthor"]->text();
         filter.speaker = criteria["filterSpeaker"]->text();
         filter.meaning = criteria["filterMeaning"]->text();
+        filter.tags = parseTags(criteria["filterTags"]->text());
+        filter.translation = criteria["filterTranslation"]->text();
         if (filterType->currentIndex()) filter.type = filterType->currentText();
         matches = library.search(filter);
         for (int index : matches) {
@@ -368,12 +419,20 @@ private:
             if (text.contains('|')) return QString("正文中不能包含竖线");
             return QString();
         });
-        auto *caption = label("正文");
+        auto *caption = label("添加摘录", 15, true);
         caption->setBuddy(body);
+        auto *header = new QHBoxLayout;
+        auto *save = button("保存摘录", "save", true);
+        header->addWidget(caption, 1);
+        header->addWidget(save);
+        layout->addLayout(header);
         auto *editor = new QVBoxLayout;
-        editor->setSpacing(Tahoe::layoutMetrics(window).labelGap);
-        editor->addWidget(caption);
+        editor->setSpacing(Tahoe::layoutMetrics(window).controlGap);
         editor->addWidget(body, 1);
+        status = named(label({}), "captureStatus");
+        editor->addWidget(status);
+        notes = new AnnotationEditor(*draft, false);
+        editor->addWidget(notes);
         layout->addLayout(editor, 1);
         auto *group = new RecordFields;
         for (const auto &pair : QList<QPair<QString,QString>>{
@@ -403,12 +462,6 @@ private:
         }
         layout->addWidget(group);
         initial = draft->snapshot();
-        status = named(label({}), "captureStatus");
-        auto *actions = new QHBoxLayout;
-        auto *save = button("保存摘录", "save", true);
-        actions->addWidget(status, 1);
-        actions->addWidget(save);
-        layout->addLayout(actions);
         saveAction = new QAction("保存摘录", &window);
         saveAction->setShortcut(QKeySequence::Save);
         window.addAction(saveAction);
@@ -440,13 +493,17 @@ private:
             }
         }
         auto value = [this](const QString &name) { return draft->value(name).toString(); };
-        const auto error = library.add({value("text"), value("theme"), value("source"),
-                                        value("author"), value("type"), value("meaning"),
-                                        value("speaker").trimmed()});
+        if (!generation->readyToSave()) return false;
+        Entry entry{value("text"), value("theme"), value("source"), value("author"),
+                    value("type"), value("meaning"), value("speaker").trimmed()};
+        notes->read(entry);
+        const auto error = library.add(entry);
         if (!error.isEmpty()) {
+            if (error.contains("标签") || error.contains("译文")) notes->expand();
             status->setText(error);
             return false;
         }
+        notes->reset();
         for (const auto &key : {"text", "theme", "meaning", "speaker"}) draft->setValue(key, QString());
         initial = draft->snapshot();
         status->setText(QString("已保存 · 库中共 %1 条").arg(library.entries().size()));
@@ -533,6 +590,8 @@ private:
     int position = 0;
     EntryView *detail, *reviewEntryView;
     DataBinding *draft;
+    AnnotationEditor *notes;
+    CaptureGeneration *generation;
     QVariantMap initial;
     QMap<QString, QWidget *> fields;
     QAction *saveAction;

@@ -32,6 +32,10 @@ private slots:
     void filter_rows();
     void source_and_speaker();
     void speaker_format();
+    void tags_and_translation();
+    void annotated_format();
+    void translation_only();
+    void malformed_annotations();
     void migrate();
     void multiline();
     void safe_io();
@@ -79,6 +83,20 @@ void LibraryTest::capture_rows()
              {"甲", {}, {}, {}, "句子", {}, "李|王"},
              {"甲", {}, {}, {}, "句子", {}, "李\n王"},
              {"甲", {}, {}, {}, "句子", {}, "李\r王"},
+             {"甲", {}, {}, {}, "句子", {}, {}, {""}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {"标签 "}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {"C++", "c++"}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {"a,b"}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {"a #b"}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {"a|b"}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {"a\nb"}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {QString(QChar(0xd800))}},
+             {"甲", {}, {}, {}, "句子", {}, {}, {}, "a|b"},
+             {"甲", {}, {}, {}, "句子", {}, {}, {}, "a\rb"},
+             {"甲", {}, {}, {}, "句子", {}, {}, {}, QString(QChar(0xd800))},
+             {"甲", {}, {}, {}, "句子", {}, {}, {}, "a", "en\nUS"},
+             {"甲", {}, {}, {}, "句子", {}, {}, {}, "a", "en|US"},
+             {"甲", {}, {}, {}, "句子", {}, {}, {}, {}, "en"},
              {"甲", {}, {}, {}, "句子", {}, QString(QChar(0xd800))}}) {
         QVERIFY(!lib.add(invalid).isEmpty());
         QVERIFY(lib.entries().isEmpty());
@@ -211,6 +229,143 @@ void LibraryTest::speaker_format()
         QCOMPARE(copy.entries(), lib.entries());
         QCOMPARE(readFile(copyPath), mixed);
     }
+}
+
+void LibraryTest::tags_and_translation()
+{
+    QCOMPARE(parseTags(" #历史 #阅读，New York、C++； #C# ;c# ,new york, #历史; "),
+             QStringList({"历史", "阅读", "New York", "C++", "C#"}));
+    QVERIFY(parseTags("  ，、; # ,； ").isEmpty());
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Library lib(dir.filePath("db.cau"));
+    QVERIFY(lib.load().isEmpty());
+    const Entry row{"春雨", "天气", "书", "李", "词语", "意思", "甲",
+                    {"Rain", "春天"}, "spring\nrain", "英语"};
+    QVERIFY(lib.add(row).isEmpty());
+    auto other = row;
+    other.tags = {"Rainfall", "春天"};
+    QVERIFY(lib.add(other).isEmpty());
+    other.tags = {"Rain"};
+    other.translation = "rain in spring";
+    QVERIFY(lib.add(other).isEmpty());
+
+    Entry filter;
+    filter.text = "rain";
+    QVERIFY(lib.search(filter).isEmpty());
+    filter.text = "雨";
+    filter.tags = parseTags("#RAIN");
+    QCOMPARE(lib.search(filter), QList<int>({0, 2}));
+    filter.tags = parseTags("春天, rain");
+    QCOMPARE(lib.search(filter), QList<int>{0});
+    filter.theme = "春天";
+    QVERIFY(lib.search(filter).isEmpty());
+    filter = {};
+    filter.translation = "ing\nra";
+    QCOMPARE(lib.search(filter), QList<int>({0, 1}));
+    filter.tags = {"rainfall"};
+    QCOMPARE(lib.search(filter), QList<int>{1});
+    filter.meaning = "spring\nrain";
+    QVERIFY(lib.search(filter).isEmpty());
+}
+
+void LibraryTest::annotated_format()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    const auto output = dir.filePath("export.cau");
+    const QByteArray original = "#!Excerpt-cau-v3\n甲\\n乙|#春,秋|书|李|句子|\\n|王\n";
+    QVERIFY(Files::writeBytes({path}, original));
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    const Entry plain{"甲\n乙", "#春,秋", "书", "李", "句子", "\\n", "王"};
+    QCOMPARE(lib.entries(), QList<Entry>{plain});
+    auto row = plain;
+    row.tags = {"C#", "New York", "词\\n"};
+    QVERIFY(lib.add(row).isEmpty());
+    const QByteArray tagged = "#!Excerpt-cau-v4\n甲\\n乙|#春,秋|书|李|句子|\\n|王|||\n"
+                              "甲\\n乙|#春,秋|书|李|句子|\\n|王|C#,New York,词\\n||\n";
+    QCOMPARE(readFile(path), tagged);
+    row.translation = "one\\n\n\n二😀\\";
+    QVERIFY(lib.add(row).isEmpty());
+    row.translationLanguage = "英语";
+    QVERIFY(lib.add(row).isEmpty());
+    QVERIFY(lib.add(row).contains("重复"));
+    const QByteArray full = tagged +
+        "甲\\n乙|#春,秋|书|李|句子|\\n|王|C#,New York,词\\n|one\\\\n\\n\\n二😀\\\\|\n"
+        "甲\\n乙|#春,秋|书|李|句子|\\n|王|C#,New York,词\\n|one\\\\n\\n\\n二😀\\\\|英语\n";
+    QCOMPARE(readFile(path), full);
+    Library reopened(path);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries(), lib.entries());
+    QVERIFY(reopened.exportFile({output}).isEmpty());
+    QCOMPARE(readFile(output), full);
+
+    Library copy(dir.filePath("copy.cau"));
+    QVERIFY(copy.load().isEmpty());
+    QVERIFY(copy.add(plain).isEmpty());
+    int count = -1;
+    QVERIFY(copy.importFile(output, {}, count).isEmpty());
+    QCOMPARE(count, 3);
+    QCOMPARE(copy.entries(), lib.entries());
+    QVERIFY(copy.importFile(output, {}, count).isEmpty());
+    QCOMPARE(count, 0);
+}
+
+void LibraryTest::translation_only()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    const QByteArray old = "#!Excerpt-cau-v4|#标签|书|李|句子|\\n\n";
+    QVERIFY(Files::writeBytes({path}, old));
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    const Entry literal{"#!Excerpt-cau-v4", "#标签", "书", "李", "句子", "\\n"};
+    QCOMPARE(lib.entries(), QList<Entry>{literal});
+    auto row = first;
+    row.translation = "second";
+    QVERIFY(lib.add(row).isEmpty());
+    QCOMPARE(readFile(path), QByteArray("#!Excerpt-cau-v4\n#!Excerpt-cau-v4|#标签|书|李|句子|\\n||||\n"
+                                        "乙||||词语||||second|\n"));
+    Library reopened(path);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries(), lib.entries());
+}
+
+void LibraryTest::malformed_annotations()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    const auto input = dir.filePath("input.cau");
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    QVERIFY(lib.add(first).isEmpty());
+    const QByteArray header = "#!Excerpt-cau-v4\n";
+    const QByteArray line = "甲||||句子|||标签|text|英语\n";
+    const auto prefix = header + line;
+    for (const auto &bad : QList<QByteArray>{
+             line, "#!Excerpt-cau-v2\n" + line, "#!Excerpt-cau-v3\n" + line, header,
+             prefix + "甲||||句子|||标签|text\n", prefix + "甲||||句子|||标签|text|英语|\n",
+             prefix + "甲||||句子|||a,,b||\n", prefix + "甲||||句子|||a；b||\n",
+             prefix + "甲||||句子|||a,A||\n", prefix + "甲||||句子|||a|\\q|英语\n",
+             prefix + "甲||||句子|||a|尾\\|英语\n", prefix + "甲\\q||||句子|||||\n"}) {
+        QVERIFY(Files::writeBytes({input, true}, bad));
+        Library broken(input);
+        QVERIFY(!broken.load().isEmpty());
+        int count = -1;
+        QVERIFY(!lib.importFile(input, {}, count).isEmpty());
+        QCOMPARE(count, 0);
+        QCOMPARE(lib.entries(), QList<Entry>{first});
+        QCOMPARE(readFile(path), firstLine);
+    }
+    const auto legacy = dir.filePath("old.file");
+    QVERIFY(Files::writeBytes({legacy}, prefix));
+    int count = -1;
+    QVERIFY(!lib.importFile(legacy, {}, count).isEmpty());
+    QCOMPARE(count, 0);
 }
 
 void LibraryTest::multiline()

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "assistant.h"
+#include "annotations.h"
 #include "pdfreader.h"
 
 class QListWidget;
@@ -23,9 +23,8 @@ private:
     void applyField();
     void save();
     void setBusy(bool busy);
-    void classify();
-    void nextGroup();
-    void acceptGroup(const QString &text, const QString &error);
+    void generate(bool classify);
+    void finishGeneration(const QList<GenerationResult> &results, const QString &error);
 
     tsukihana::windows::WorkspaceWindow &window;
     Library &library;
@@ -41,10 +40,10 @@ private:
     tsukihana::windows::DataBinding *fields;
     PdfReader *reader;
     QString file;
-    Research *client;
-    AiConfig connection;
+    AnnotationEditor *notes;
+    Generator *generator;
     QList<int> targets;
-    QStringList themes;
-    int groupSize = 0;
+    QString targetLanguage;
+    bool classifying = false;
     bool busy = false, switching = false;
 };

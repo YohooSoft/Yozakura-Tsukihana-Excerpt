@@ -34,6 +34,7 @@ class BatchTest : public QObject {
 private slots:
     void preview_and_roundtrip();
     void speaker_edits();
+    void annotation_edits();
     void merge_into_unselected();
     void simultaneous_edits();
     void invalid_changes();
@@ -109,6 +110,44 @@ void BatchTest::speaker_edits()
     QCOMPARE(readFile(path), QByteArray("甲||||词语|\n"));
 }
 
+void BatchTest::annotation_edits()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    QVERIFY(lib.add(first).isEmpty());
+    auto tagged = first;
+    tagged.tags = {"甲", "天干"};
+    auto translated = tagged;
+    translated.translation = "first\n甲";
+    auto localized = translated;
+    localized.translationLanguage = "英语";
+    BatchResult result;
+    const QList<BatchChange> changes{{0, first, tagged}, {-1, {}, translated},
+                                     {-1, {}, localized}, {-1, {}, tagged}};
+    QVERIFY(lib.batch(changes, result, false).isEmpty());
+    checkCounts(result, 2, 1, 1);
+    QCOMPARE(lib.entries(), QList<Entry>{first});
+    QVERIFY(lib.batch(changes, result, true).isEmpty());
+    checkCounts(result, 2, 1, 1);
+    QCOMPARE(lib.entries(), QList<Entry>({tagged, translated, localized}));
+    QVERIFY(readFile(path).startsWith("#!Excerpt-cau-v4\n"));
+    Library reopened(path);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries(), lib.entries());
+    for (const auto &stale : QList<BatchChange>{{0, first, next}, {1, tagged, next},
+                                                {2, translated, next}}) {
+        QVERIFY(!lib.batch({stale}, result, true).isEmpty());
+        checkCounts(result, 0, 0, 0);
+    }
+    QVERIFY(lib.batch({{0, tagged, first}, {1, translated, first}, {2, localized, first}},
+                      result, true).isEmpty());
+    checkCounts(result, 0, 1, 2);
+    QCOMPARE(readFile(path), QByteArray("甲||||词语|\n"));
+}
+
 void BatchTest::merge_into_unselected()
 {
     QTemporaryDir dir;
@@ -179,6 +218,8 @@ void BatchTest::invalid_changes()
              {-1, {}, {"文", {}, {}, "\r", "词语", {}}},
              {-1, {}, {"文", {}, {}, {}, "未知", {}}},
              {-1, {}, {"文", {}, {}, {}, "句子", {}, "张\n李"}},
+             {1, next, {"文", {}, {}, {}, "句子", {}, {}, {"标签、二"}}},
+             {1, next, {"文", {}, {}, {}, "句子", {}, {}, {}, "a|b"}},
              {-1, {}, {"文", {}, {}, {}, "句子", QString(QChar(0xd800))}}}) {
         const QList<BatchChange> changes{{0, first, changed}, {-1, {}, first}, bad};
         for (bool apply : {false, true}) {

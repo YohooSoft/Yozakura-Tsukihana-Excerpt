@@ -360,6 +360,7 @@ void Assistant::settings()
             if (!history.isEmpty()) reset();
         }
         if (key == "endpoint" || key == "model") update();
+        if (key == "endpoint" || key == "model" || key == "key") emit configurationChanged();
     });
     update();
 }
@@ -452,7 +453,7 @@ void Assistant::searchLibrary(const QString &query)
     int hits = 0;
     for (const auto &row : library.entries()) {
         const QStringList values{row.text, row.author, row.source, row.speaker,
-                                 row.theme, row.meaning, row.displaySource()};
+                                 row.theme, row.meaning, row.displaySource(), row.translation, row.tags.join("，")};
         if (std::none_of(values.cbegin(), values.cend(), [&](const QString &field) {
                 return field.contains(query, Qt::CaseInsensitive);
             })) continue;
@@ -464,6 +465,8 @@ void Assistant::searchLibrary(const QString &query)
         if (!source.isEmpty()) details << source;
         if (!row.theme.isEmpty()) details << "主题 " + row.theme;
         if (!row.meaning.isEmpty()) details << row.meaning;
+        if (!row.translation.isEmpty()) details << "译文  " + row.translation;
+        if (!row.tags.isEmpty()) details << "#" + row.tags.join("  #");
         found << QString("[%1] ").arg(hits) + details.join("\n");
     }
     if (hits > 10) found << QString("共 %1 条，仅显示前 10 条。").arg(hits);

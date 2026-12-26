@@ -12,11 +12,15 @@ class QPlainTextEdit;
 class QVBoxLayout;
 
 class Assistant : public QObject {
+    Q_OBJECT
 public:
     Assistant(tsukihana::windows::WorkspaceWindow &host, Library &library,
               QVBoxLayout *layout, std::function<bool(QString)> capture);
     AiConfig config() const;
     void discuss(const Entry &entry);
+
+signals:
+    void configurationChanged();
 
 private:
     void settings();

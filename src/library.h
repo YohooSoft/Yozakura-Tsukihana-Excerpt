@@ -3,13 +3,18 @@
 #include <tsukihana/windows.h>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <optional>
 
 QString formatSource(const QString &source);
+QStringList parseTags(const QString &input);
 
 struct Entry {
     QString text, theme, source, author, type, meaning;
     QString speaker = {};
+    QStringList tags = {};
+    QString translation = {};
+    QString translationLanguage = {};
     QString displaySource() const { return formatSource(source); }
     QString citation() const;
     QString signature() const;
