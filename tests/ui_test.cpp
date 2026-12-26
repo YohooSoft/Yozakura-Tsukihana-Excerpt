@@ -5,6 +5,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QProcess>
 #include <QPushButton>
@@ -36,6 +37,7 @@ struct Session {
         window.show();
     }
 
+    QPlainTextEdit *body() { return window.findChild<QPlainTextEdit *>("text"); }
     QLineEdit *edit(const QString &name) { return window.findChild<QLineEdit *>(name); }
     QLabel *label(const QString &name) { return window.findChild<QLabel *>(name); }
     QPushButton *button(const QString &name) { return window.findChild<QPushButton *>(name); }
@@ -147,6 +149,7 @@ private slots:
     void launch();
     void guard();
     void capture_rows();
+    void multiline();
     void filter_rows();
     void exchange();
     void progress();
@@ -285,16 +288,16 @@ void UiTest::guard()
     session.show();
     auto &window = session.window;
     QVERIFY(window.setCurrentPage("capture"));
-    auto *text = session.edit("text");
+    auto *text = session.body();
     auto *theme = session.edit("theme");
     auto *save = session.button("save");
     auto *status = session.label("captureStatus");
     QVERIFY(text && theme && save && status);
-    text->setText("   ");
+    text->setPlainText("   ");
     save->click();
     QVERIFY(session.library.entries().isEmpty());
-    QCOMPARE(text->text(), "   ");
-    text->setText("草稿");
+    QCOMPARE(text->toPlainText(), "   ");
+    text->setPlainText("草稿");
     for (const QString value : {"春|雨", "春\r雨", "春\n雨"}) {
         theme->setText(value);
         save->click();
@@ -306,7 +309,7 @@ void UiTest::guard()
     QVERIFY(window.setCurrentPage("library"));
     QVERIFY(closeWith(window, "dialogCancel"));
     QVERIFY(window.isVisible());
-    QCOMPARE(text->text(), "草稿");
+    QCOMPARE(text->toPlainText(), "草稿");
     QCOMPARE(theme->text(), "春");
     QVERIFY(session.library.entries().isEmpty());
 
@@ -316,7 +319,7 @@ void UiTest::guard()
     QVERIFY(closeWith(window, "dialogAccept"));
     QVERIFY(window.isVisible());
     QVERIFY(!status->text().isEmpty());
-    QCOMPARE(text->text(), "草稿");
+    QCOMPARE(text->toPlainText(), "草稿");
     QCOMPARE(theme->text(), "春");
     QVERIFY(session.library.entries().isEmpty());
     QVERIFY(QDir().rmdir(path));
@@ -330,8 +333,8 @@ void UiTest::guard()
     QCOMPARE(next.library.entries().first().text, "草稿");
     next.show();
     QVERIFY(next.window.setCurrentPage("capture"));
-    QVERIFY(next.edit("text"));
-    next.edit("text")->setText("放弃此条");
+    QVERIFY(next.body());
+    next.body()->setPlainText("放弃此条");
     QVERIFY(closeWith(next.window, "dialogDiscard"));
     QVERIFY(!next.window.isVisible());
     QCOMPARE(next.library.entries().size(), 1);
@@ -349,7 +352,7 @@ void UiTest::capture_rows()
     QVERIFY(session.library.load().isEmpty());
     session.show();
     QVERIFY(session.window.setCurrentPage("capture"));
-    auto *text = session.edit("text");
+    auto *text = session.body();
     auto *theme = session.edit("theme");
     auto *source = session.edit("source");
     auto *author = session.edit("author");
@@ -362,7 +365,7 @@ void UiTest::capture_rows()
     source->setText("书");
     author->setText("李");
     const auto fill = [&] {
-        text->setText("甲 乙");
+        text->setPlainText("甲 乙");
         theme->setText("春");
         type->setCurrentText("知识笔记");
         meaning->setText("义");
@@ -370,14 +373,14 @@ void UiTest::capture_rows()
     fill();
     save->click();
     QCOMPARE(session.library.entries().size(), 1);
-    QVERIFY(text->text().isEmpty() && theme->text().isEmpty() && meaning->text().isEmpty());
+    QVERIFY(text->toPlainText().isEmpty() && theme->text().isEmpty() && meaning->text().isEmpty());
     QCOMPARE(source->text(), "书");
     QCOMPARE(author->text(), "李");
     fill();
     save->click();
     QCOMPARE(session.library.entries().size(), 1);
     QVERIFY(status->text().contains("重复") || status->text().contains("已存在"));
-    QCOMPARE(text->text(), "甲 乙");
+    QCOMPARE(text->toPlainText(), "甲 乙");
     author->setText("杜");
     save->click();
     QCOMPARE(session.library.entries().size(), 2);
@@ -386,7 +389,7 @@ void UiTest::capture_rows()
     save->click();
     QCOMPARE(session.library.entries().size(), 3);
     const QString longText(40000, QChar(0x7532));
-    text->setText(longText);
+    text->setPlainText(longText);
     meaning->setText(longText);
     save->click();
     QCOMPARE(session.library.entries().size(), 4);
@@ -405,6 +408,51 @@ void UiTest::capture_rows()
         QCOMPARE(row.type, "知识笔记");
         QCOMPARE(row.meaning, i == 2 ? "另义" : "义");
     }
+}
+
+void UiTest::multiline()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    QVERIFY(session.window.setCurrentPage("capture"));
+    auto *body = session.body();
+    QVERIFY(body && session.button("save"));
+    body->setFocus();
+    body->setPlainText("   \n ");
+    session.button("save")->click();
+    QVERIFY(session.library.entries().isEmpty());
+    body->setPlainText("上句");
+    body->moveCursor(QTextCursor::End);
+    QTest::keyClick(body, Qt::Key_Return);
+    QTest::keyClick(body, Qt::Key_Return);
+    body->insertPlainText("下句");
+    const QString expected = "上句\n\n下句";
+    QCOMPARE(body->toPlainText(), expected);
+    QVERIFY(session.library.entries().isEmpty());
+    QVERIFY(session.window.setCurrentPage("library"));
+    QVERIFY(session.window.setCurrentPage("capture"));
+    QCOMPARE(body->toPlainText(), expected);
+    session.button("save")->click();
+    QCOMPARE(session.library.entries().size(), 1);
+    QCOMPARE(session.library.entries().first().text, expected);
+    QVERIFY(body->toPlainText().isEmpty());
+    QVERIFY(session.window.close());
+
+    Session reopened(dir);
+    QVERIFY(reopened.library.load().isEmpty());
+    reopened.show();
+    reopened.edit("query")->setText("下句");
+    auto *list = reopened.window.findChild<QListWidget *>("results");
+    QVERIFY(list);
+    QCOMPARE(list->count(), 1);
+    QVERIFY(!list->item(0)->text().contains('\n'));
+    QCOMPARE(reopened.label("detailText")->text(), expected);
+    QVERIFY(reopened.window.setCurrentPage("review"));
+    reopened.button("reviewNext")->click();
+    QCOMPARE(reopened.label("reviewText")->text(), expected);
 }
 
 void UiTest::filter_rows()
@@ -542,8 +590,8 @@ void UiTest::progress()
         QVERIFY(session.library.load().isEmpty());
         session.show();
         QVERIFY(session.window.setCurrentPage("capture"));
-        QVERIFY(session.edit("text") && session.button("save"));
-        session.edit("text")->setText("甲");
+        QVERIFY(session.body() && session.button("save"));
+        session.body()->setPlainText("甲");
         session.button("save")->click();
         QVERIFY(session.window.setCurrentPage("progress"));
         QVERIFY(session.label("progressSummary") && session.label("growth"));

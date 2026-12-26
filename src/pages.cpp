@@ -6,11 +6,12 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
-#include <algorithm>
 #include <QShortcut>
 #include <QTextDocument>
+#include <algorithm>
 #include <limits>
 
 using namespace tsukihana::windows;
@@ -266,7 +267,7 @@ private:
                                   filterType->currentText() : QString(), criteria[3]->text()});
         for (int index : matches) {
             const auto &e = library.entries().at(index);
-            auto *item = new QListWidgetItem(e.text, results);
+            auto *item = new QListWidgetItem(QString(e.text).replace('\n', ' '), results);
             item->setToolTip(Qt::convertFromPlainText(e.text));
             item->setSizeHint({0, results->fontMetrics().height() + 18});
         }
@@ -286,9 +287,32 @@ private:
     {
         auto *layout = page("capture", "添加摘录", ToolIcon::Pencil);
         draft = new DataBinding(this);
+        auto *body = named(new QPlainTextEdit, "text");
+        body->setAccessibleName("正文");
+        body->setPlaceholderText("写下要收藏的内容，回车换行");
+        body->setTabChangesFocus(true);
+        body->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+        body->setMinimumHeight(body->fontMetrics().lineSpacing() * 5 + 16);
+        body->document()->setDocumentMargin(Tahoe::layoutMetrics(window).controlGap);
+        body->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        fields.insert("text", body);
+        draft->bind("text", *body, "plainText");
+        draft->setValidator("text", [](const QVariant &value) {
+            const auto text = value.toString();
+            if (text.trimmed().isEmpty()) return QString("请先填写正文");
+            if (text.contains('|')) return QString("正文中不能包含竖线");
+            return QString();
+        });
+        auto *caption = label("正文");
+        caption->setBuddy(body);
+        auto *editor = new QVBoxLayout;
+        editor->setSpacing(Tahoe::layoutMetrics(window).labelGap);
+        editor->addWidget(caption);
+        editor->addWidget(body, 1);
+        layout->addLayout(editor, 1);
         auto *group = new SettingsGroup;
         for (const auto &pair : QList<QPair<QString,QString>>{
-                 {"text","正文"}, {"theme","主题"}, {"source","出处"}, {"author","作者"},
+                 {"theme","主题"}, {"source","出处"}, {"author","作者"},
                  {"type","类型"}, {"meaning","意思"}}) {
             if (pair.first == "type") {
                 auto *combo = named(new QComboBox, "type");
@@ -302,12 +326,11 @@ private:
             fields.insert(pair.first, edit);
             edit->setMaxLength(std::numeric_limits<int>::max());
             edit->setAccessibleName(pair.second);
-            edit->setPlaceholderText(pair.first == "text" ? "写下要收藏的内容" : "选填");
+            edit->setPlaceholderText("选填");
             group->add(pair.second, edit);
             draft->bind(pair.first, *edit, "text");
-            draft->setValidator(pair.first, [key = pair.first](const QVariant &value) {
+            draft->setValidator(pair.first, [](const QVariant &value) {
                 const auto s = value.toString();
-                if (key == "text" && s.trimmed().isEmpty()) return QString("请先填写正文");
                 if (s.contains('|') || s.contains('\n') || s.contains('\r'))
                     return QString("字段中不能包含竖线或换行");
                 return QString();
@@ -316,10 +339,11 @@ private:
         layout->addWidget(group);
         initial = draft->snapshot();
         status = named(label({}), "captureStatus");
-        layout->addWidget(status);
+        auto *actions = new QHBoxLayout;
         auto *save = button("保存摘录", "save", true);
-        layout->addWidget(save, 0, Qt::AlignRight);
-        layout->addStretch();
+        actions->addWidget(status, 1);
+        actions->addWidget(save);
+        layout->addLayout(actions);
         saveAction = new QAction("保存摘录", &window);
         saveAction->setShortcut(QKeySequence::Save);
         window.addAction(saveAction);
@@ -440,7 +464,7 @@ private:
     EntryView *detail, *reviewEntryView;
     DataBinding *draft;
     QVariantMap initial;
-    QMap<QString, QLineEdit *> fields;
+    QMap<QString, QWidget *> fields;
     QAction *saveAction;
     QPushButton *reset, *next;
     QLabel *count, *status, *empty, *fileStatus, *reviewCount, *summary, *growth, *baseline;

@@ -31,6 +31,7 @@ private slots:
     void capture_rows();
     void filter_rows();
     void migrate();
+    void multiline();
     void safe_io();
     void progress();
     void random_round();
@@ -115,6 +116,58 @@ void LibraryTest::filter_rows()
     filter.text = "雪";
     QVERIFY(lib.search(filter).isEmpty());
     QCOMPARE(lib.search({}), QList<int>({0, 1, 2, 3, 4, 5}));
+}
+
+void LibraryTest::multiline()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    const auto output = dir.filePath("export.cau");
+    const QByteArray original = "甲\\n乙|春|书|李|句子|\\n\n";
+    QVERIFY(Files::writeBytes({path}, original));
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    QCOMPARE(lib.entries().first().text, "甲\\n乙");
+    QVERIFY(lib.exportFile({output}).isEmpty());
+    QCOMPARE(readFile(output), original);
+
+    Entry entry{"甲\n乙", "春", "书", "李", "句子", "\\n"};
+    QVERIFY(lib.add(entry).isEmpty());
+    QVERIFY(!lib.add(entry).isEmpty());
+    entry.text = "\n上句\\\n\n下句😀\\n\n";
+    QVERIFY(lib.add(entry).isEmpty());
+    QVERIFY(lib.exportFile({output, true}).isEmpty());
+    const auto bytes = readFile(output);
+    QCOMPARE(bytes, readFile(path));
+    QVERIFY(bytes.startsWith("#!Excerpt-cau-v2\n"));
+    Library reopened(path);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries().size(), 3);
+    QCOMPARE(reopened.entries()[0].text, "甲\\n乙");
+    QCOMPARE(reopened.entries()[1].text, "甲\n乙");
+    QCOMPARE(reopened.entries()[2].text, entry.text);
+    QCOMPARE(reopened.entries()[2].meaning, "\\n");
+
+    auto crlf = bytes.trimmed();
+    crlf.replace("\n", "\r\n");
+    QVERIFY(Files::writeBytes({output, true}, crlf));
+    Library imported(dir.filePath("copy.cau"));
+    QVERIFY(imported.load().isEmpty());
+    int added = 0;
+    QVERIFY(imported.importFile(output, {}, added).isEmpty());
+    QCOMPARE(added, 3);
+    QCOMPARE(imported.entries().last().text, entry.text);
+    QVERIFY(imported.importFile(output, {}, added).isEmpty());
+    QCOMPARE(added, 0);
+    for (auto bad : {"\\q", "尾部\\"}) {
+        const auto broken = QByteArray("#!Excerpt-cau-v2\n新||||句子|\n") + bad + "||||句子|\n";
+        QVERIFY(Files::writeBytes({output, true}, broken));
+        QVERIFY(!lib.importFile(output, {}, added).isEmpty());
+        QCOMPARE(added, 0);
+        QCOMPARE(lib.entries().size(), 3);
+        QCOMPARE(readFile(path), bytes);
+    }
 }
 
 void LibraryTest::migrate()

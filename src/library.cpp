@@ -16,13 +16,17 @@ using tsukihana::windows::FileTarget;
 namespace {
 const QString unavailable = QStringLiteral("摘录库未成功加载，无法操作。");
 
+// The header lacks delimiters, so it cannot collide with a valid six-column row.
+const QString multilineHeader = QStringLiteral("#!Excerpt-cau-v2");
+
 QString validate(const Entry &row)
 {
     if (row.text.trimmed().isEmpty()) return "正文不能为空或只有空白。";
     for (const QString *field : {&row.text, &row.theme, &row.source, &row.author,
                                 &row.type, &row.meaning}) {
-        if (field->contains('|') || field->contains('\r') || field->contains('\n'))
-            return "字段不能包含竖线、回车或换行。";
+        if (field->contains('|') || field->contains('\r') ||
+            (field != &row.text && field->contains('\n')))
+            return "字段不能包含竖线或回车，只有正文可以换行。";
         if (!field->isValidUtf16()) return "字段中有无效的 Unicode 字符。";
     }
     if (row.type != "句子" && row.type != "词语" && row.type != "知识笔记")
@@ -31,20 +35,26 @@ QString validate(const Entry &row)
 }
 
 // The delimiter is forbidden in every field, so the wire format is also a unique key.
-QString record(const Entry &row)
+QString record(const Entry &row, bool escape = false)
 {
-    return row.text + '|' + row.theme + '|' + row.source + '|' + row.author + '|'
+    QString text = row.text;
+    if (escape) text.replace("\\", "\\\\").replace("\n", "\\n");
+    return text + '|' + row.theme + '|' + row.source + '|' + row.author + '|'
         + row.type + '|' + row.meaning;
 }
 
 QByteArray encode(const QList<Entry> &rows)
 {
     QByteArray bytes;
+    const bool escape = std::any_of(rows.cbegin(), rows.cend(), [](const Entry &row) {
+        return row.text.contains('\n');
+    });
+    if (escape) bytes = multilineHeader.toUtf8() + '\n';
     // Protect a literal leading U+FEFF in the first entry from BOM removal.
-    if (!rows.isEmpty() && rows.first().text.startsWith(QChar::ByteOrderMark))
+    else if (!rows.isEmpty() && rows.first().text.startsWith(QChar::ByteOrderMark))
         bytes.append("\xef\xbb\xbf");
     for (const auto &row : rows) {
-        bytes.append(record(row).toUtf8());
+        bytes.append(record(row, escape).toUtf8());
         bytes.append('\n');
     }
     return bytes;
@@ -59,6 +69,7 @@ QString parse(const QByteArray &bytes, bool legacy, const QString &shortType, QL
 
     QSet<QString> seen;
     for (const auto &existing : std::as_const(rows)) seen.insert(record(existing));
+    bool escaped = false;
     qsizetype start = 0;
     for (int line = 1; start < text.size(); ++line) {
         const auto end = text.indexOf('\n', start);
@@ -66,11 +77,31 @@ QString parse(const QByteArray &bytes, bool legacy, const QString &shortType, QL
         if (end >= 0 && value.endsWith('\r')) value.chop(1);
         start = end < 0 ? text.size() : end + 1;
 
+        if (!legacy && line == 1 && value == multilineHeader) {
+            escaped = true;
+            if (start == text.size()) return "多行文件缺少摘录。";
+            continue;
+        }
         const auto fields = value.split('|', Qt::KeepEmptyParts);
         const int columns = legacy ? 4 : 6;
         if (fields.size() != columns)
             return QString("第 %1 行应有 %2 列，实际有 %3 列。").arg(line).arg(columns).arg(fields.size());
         Entry row{fields[0], fields[1], fields[2], fields[3], {}, {}};
+        if (escaped) {
+            QString decoded;
+            decoded.reserve(row.text.size());
+            for (qsizetype i = 0; i < row.text.size(); ++i) {
+                if (row.text[i] != '\\') {
+                    decoded += row.text[i];
+                    continue;
+                }
+                ++i;
+                if (i == row.text.size() || (row.text[i] != '\\' && row.text[i] != 'n'))
+                    return QString("第 %1 行的正文转义无效。").arg(line);
+                decoded += row.text[i] == 'n' ? '\n' : '\\';
+            }
+            row.text = std::move(decoded);
+        }
         if (legacy) {
             row.type = row.text.toUcs4().size() > 10 ? QStringLiteral("句子") : shortType;
         } else {
