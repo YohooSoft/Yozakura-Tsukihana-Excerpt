@@ -8,7 +8,7 @@
 #include <QTextDocument>
 #include <limits>
 
-using namespace tsukihana::windows;
+using namespace ExcerptUi;
 using namespace PageWidgets;
 
 namespace {

@@ -16,18 +16,42 @@ bool closeWith(WorkspaceWindow &window, const QString &choice)
     });
 }
 
-bool selectExport(WorkspaceWindow &window, QPushButton *button, const QString &path, bool cancel)
+bool selectExport(WorkspaceWindow &window, QPushButton *button, const QString &path, bool cancel,
+                  const QString &replacement = {})
 {
     return answerSheets(window, [&] { button->click(); }, [&](QDialog *dialog) {
         auto *picker = qobject_cast<FileDialog *>(dialog);
+        if (!picker) {
+            if (replacement.isEmpty()) return false;
+            auto *choice = dialog->findChild<QPushButton *>(replacement);
+            if (!choice || !choice->isVisible() || !choice->isEnabled()) return false;
+            choice->click();
+            // Cancelling the SDK confirmation returns to the original save dialog.
+            if (replacement == "dialogCancel") {
+                if (auto *parent = qobject_cast<FileDialog *>(dialog->parentWidget()))
+                    QTimer::singleShot(0, parent, &QDialog::reject);
+            }
+            return true;
+        }
+#ifdef EXCERPT_USE_SDK
         const QFileInfo info(path);
-        if (!picker || !picker->setDirectory(info.absolutePath())) return false;
+        if (!picker->setDirectory(info.absolutePath())) return false;
         picker->setFileName(info.fileName());
         auto *action = picker->findChild<QPushButton *>(cancel ? "dialogCancel" : "dialogAccept");
         if (!action || !action->isEnabled()) return false;
-        action->click();
+        // Accepting a file can open a second modal dialog before click() returns.
+        QTimer::singleShot(0, action, &QPushButton::click);
+#else
+        if (picker->acceptMode() != QFileDialog::AcceptSave) return false;
+        // Qt keeps an actively edited file name when selectFile() is called.
+        picker->setFocus();
+        picker->selectFile(path);
+        if (picker->selectedFiles().value(0) != path) return false;
+        if (cancel) dialog->reject();
+        else dialog->accept();
+#endif
         return true;
-    });
+    }, replacement.isEmpty() ? 1 : 2);
 }
 
 } // namespace
@@ -40,6 +64,8 @@ private slots:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
     }
     void launch();
+    void shortcuts();
+    void replaceExport();
     void speaker();
     void pdfBatch();
     void assistant();
@@ -439,6 +465,53 @@ void UiTest::filter_rows()
     QCOMPARE(citation->text(), "《书》");
 }
 
+void UiTest::shortcuts()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    auto &window = session.window;
+    window.resize(360, 680);
+    QTRY_VERIFY(window.isCompact());
+    QTRY_VERIFY(window.isActiveWindow());
+    QTest::keyClick(&window, Qt::Key_N, Qt::ControlModifier);
+    QTRY_COMPARE(window.currentPageId(), "capture");
+    QVERIFY(session.body());
+    session.body()->setPlainText("第一行\n第二行");
+    QTest::keyClick(session.body(), Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE(session.library.entries().size(), 1);
+    QCOMPARE(session.library.entries().first().text, "第一行\n第二行");
+    QTest::keyClick(&window, Qt::Key_F, Qt::ControlModifier);
+    QTRY_COMPARE(window.currentPageId(), "library");
+    QVERIFY(session.edit("query"));
+    QTRY_VERIFY(session.edit("query")->hasFocus());
+    QCOMPARE(session.library.entries().size(), 1);
+}
+
+void UiTest::replaceExport()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    QVERIFY(session.library.add({"甲", {}, {}, {}, "句子", {}}).isEmpty());
+    session.show();
+    auto *save = session.button("export");
+    QVERIFY(save);
+    const auto path = dir.filePath("已有.cau");
+    QVERIFY(writeFile(path, "保留"));
+    QFile output(path);
+    QVERIFY(selectExport(session.window, save, path, false, "dialogCancel"));
+    QVERIFY(output.open(QIODevice::ReadOnly));
+    QCOMPARE(output.readAll(), QByteArray("保留"));
+    output.close();
+    QVERIFY(selectExport(session.window, save, path, false, "dialogAccept"));
+    QVERIFY(output.open(QIODevice::ReadOnly));
+    QCOMPARE(output.readAll(), QByteArray("甲||||句子|\n"));
+}
+
 void UiTest::exchange()
 {
     QTemporaryDir dir;
@@ -599,7 +672,7 @@ static bool bookPickerIsCompact(Session &s)
     for (auto *label : picker->parentWidget()->findChildren<QLabel *>())
         if (label->isVisible() && label != s.label("bookTitle")) return false;
     const int gap = talk->y() - picker->geometry().bottom() - 1;
-    return gap >= 0 && gap <= tsukihana::windows::Tahoe::layoutMetrics(s.window).controlGap + 1;
+    return gap >= 0 && gap <= ExcerptUi::Tahoe::layoutMetrics(s.window).controlGap + 1;
 }
 
 void UiTest::speaker()

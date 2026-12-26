@@ -7,7 +7,7 @@
 #include <QPushButton>
 
 namespace PageWidgets {
-using tsukihana::windows::Tahoe;
+using ExcerptUi::Tahoe;
 inline const QStringList types{"句子", "词语", "知识笔记"};
 
 // Show citation punctuation without mutating the bound text or its undo history.
@@ -26,7 +26,7 @@ class SourceEdit final : public QLineEdit {
     }
 };
 
-class RecordFields final : public tsukihana::windows::SettingsGroup {
+class RecordFields final : public ExcerptUi::SettingsGroup {
     void resizeEvent(QResizeEvent *event) override
     {
         SettingsGroup::resizeEvent(event);

@@ -12,7 +12,7 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
-using namespace tsukihana::windows;
+using namespace ExcerptUi;
 using namespace PageWidgets;
 
 namespace {

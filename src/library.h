@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tsukihana/windows.h>
+#include "desktop.h"
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -37,7 +37,7 @@ public:
     QString add(const Entry &entry);
     QString batch(const QList<BatchChange> &changes, BatchResult &result, bool apply, int *invalid = nullptr);
     QString importFile(const QString &path, const QString &shortType, int &added);
-    QString exportFile(const tsukihana::windows::FileTarget &target) const;
+    QString exportFile(const ExcerptUi::FileTarget &target) const;
     const QList<Entry> &entries() const { return rows_; }
     QList<int> search(const Entry &filter) const;
     QList<int> review() const;

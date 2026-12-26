@@ -16,7 +16,7 @@ class QVBoxLayout;
 class Assistant : public QObject {
     Q_OBJECT
 public:
-    Assistant(tsukihana::windows::WorkspaceWindow &host, Library &library,
+    Assistant(ExcerptUi::WorkspaceWindow &host, Library &library,
               QVBoxLayout *layout, std::function<bool(QString)> capture);
     AiConfig config() const;
     void discuss(const Entry &entry);
@@ -43,11 +43,11 @@ private:
     void chat(const QString &prompt);
     void searchLibrary(const QString &query);
 
-    tsukihana::windows::WorkspaceWindow &window;
+    ExcerptUi::WorkspaceWindow &window;
     Library &library;
     Research *client;
-    tsukihana::windows::DataBinding *fields;
-    tsukihana::windows::Presentation *connection;
+    ExcerptUi::DataBinding *fields;
+    ExcerptUi::Presentation *connection;
     QWidget *intro, *tools;
     QLabel *bookTitle, *emptyBookHint, *provider;
     QPushButton *talk;

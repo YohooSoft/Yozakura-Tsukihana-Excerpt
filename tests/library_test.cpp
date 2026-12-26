@@ -6,7 +6,7 @@
 #include <QtTest>
 #include <filesystem>
 
-using tsukihana::windows::Files;
+using ExcerptUi::Files;
 
 namespace {
 const Entry first{"乙", {}, {}, {}, "词语", {}};

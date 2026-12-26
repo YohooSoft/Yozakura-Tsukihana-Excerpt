@@ -8,7 +8,7 @@ class QLineEdit;
 
 class BatchPage : public QObject {
 public:
-    BatchPage(tsukihana::windows::WorkspaceWindow &host, Library &library, Assistant &assistant,
+    BatchPage(ExcerptUi::WorkspaceWindow &host, Library &library, Assistant &assistant,
               QVBoxLayout *layout, std::function<QList<int>()> filtered, std::function<void()> updated);
     void openPdf(const QString &path);
     bool canDiscard() const;
@@ -26,7 +26,7 @@ private:
     void generate(bool classify);
     void finishGeneration(const QList<GenerationResult> &results, const QString &error);
 
-    tsukihana::windows::WorkspaceWindow &window;
+    ExcerptUi::WorkspaceWindow &window;
     Library &library;
     Assistant &assistant;
     std::function<void()> updated;
@@ -37,7 +37,7 @@ private:
     QComboBox *bulkField;
     QLineEdit *bulkValue;
     QPushButton *stop, *selectAll, *saveButton, *suggest;
-    tsukihana::windows::DataBinding *fields;
+    ExcerptUi::DataBinding *fields;
     PdfReader *reader;
     QString file;
     AnnotationEditor *notes;

@@ -1,5 +1,4 @@
 #pragma once
 #include "library.h"
-#include <tsukihana/windows.h>
 
-void buildPages(tsukihana::windows::WorkspaceWindow &window, Library &library);
+void buildPages(ExcerptUi::WorkspaceWindow &window, Library &library);

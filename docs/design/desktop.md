@@ -1,10 +1,12 @@
 # Excerpt 桌面摘录设计
 
-用户要求「基于 https://github.com/YohooSoft/Yozakura-Tsukihana-Windows-SDK 开发」「完整改写为桌面版，替换 Python 工具」。以下是本次实现约定。对照旧稿 fe28eb3c 修订 1，窗口与命令行的录入统一至 R002，旧模块的读写和查找并入 R004、R003。保留文件互通，退出 Python 包、脚本与旧安装流程。旧稿记录的错误不作为新验收预期。
+桌面版基于 Tsukihana Windows SDK 开发，完整替换 Python 工具。以下是本次实现约定。对照旧稿 fe28eb3c 修订 1，窗口与命令行的录入统一至 R002，旧模块的读写和查找并入 R004、R003。保留文件互通，退出 Python 包、脚本与旧安装流程。旧稿记录的错误不作为新验收预期。
 
 ## desktop R001 窗口与库
 
-CMake 构建 C++17、Qt 6 Widgets 可执行文件 Excerpt，链接 Tsukihana::Windows，CTest 使用隔离的用户目录。src/main.cpp 启动 SDK Application，WorkspaceWindow 用 addPage 承载各任务，导航与玻璃沿用 SDK 默认值。嵌套内容用 Qt 自动布局，窄窗可滚动，独立图标按钮为圆形。录入和检索各有自己的输入状态，切页保留草稿。命令共用处理函数，输入与校验由 DataBinding 同步，文件与确认弹窗属于当前窗口。
+使用 CMake、C++17 和 Qt 6 Widgets 构建 Excerpt。EXCERPT_UI 默认 AUTO，优先使用本机已安装的 Tsukihana Windows SDK 0.6，找不到时自动选择独立的 Qt 实现。指定 QT 时不查找 SDK，指定 SDK 时要求本机已安装。公开仓库不包含或下载私有 SDK。
+
+src/desktop.h 在构建时选择界面实现。src/main.cpp 负责启动单实例应用。两种界面共用窗口页面、数据目录、文件格式、PDF 进程、Qt Network 模型请求和 CTest 用例。Qt 兼容版宽窗显示侧栏，窄窗通过左上角按钮切换导航，右上角提供录入和更多操作。嵌套内容用 Qt 自动布局，窄窗可滚动，独立图标按钮为圆形。录入和检索各有自己的输入状态，切页保留草稿。命令共用处理函数，输入与校验由 DataBinding 同步，文件与确认弹窗属于当前窗口。
 
 ```ui
 <main>
@@ -20,7 +22,7 @@ CMake 构建 C++17、Qt 6 Widgets 可执行文件 Excerpt，链接 Tsukihana::Wi
 src/library.h 的公开骨架如下。批处理扩展见 R009。QString 操作结果为空表示成功，否则提供错误。库仅在首实例持有，启动时加载一次，文件提交成功才替换已提交列表。索引均从零开始。
 
 ```cpp
-#include <tsukihana/windows.h>
+#include "desktop.h"
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -35,13 +37,13 @@ public:
     QString load();
     QString add(const Entry &);
     QString importFile(const QString &path, const QString &shortType, int &added);
-    QString exportFile(const tsukihana::windows::FileTarget &target) const;
+    QString exportFile(const ExcerptUi::FileTarget &target) const;
     const QList<Entry> &entries() const;
     QList<int> search(const Entry &filter) const;
     QList<int> review() const;
     int initialCount() const;
 };
-void buildPages(tsukihana::windows::WorkspaceWindow &window, Library &library);
+void buildPages(ExcerptUi::WorkspaceWindow &window, Library &library);
 ```
 
 ```pseudocode
@@ -159,7 +161,7 @@ void random_round();
 
 ## assistant R007 资料与交流
 
-用户要求可配置的 OpenAI 兼容接口，支持本地模型和云端。参考用户提供的工作区截图，保留 SDK 侧栏和标题栏。空会话在中间选择图书，消息替换空会话引导。底部多行输入区包含更多、模式、模型和发送或停止。连接设置由侧栏底部和输入区共用，窄窗中字段上下排列。
+用户要求可配置的 OpenAI 兼容接口，支持本地模型和云端。参考用户提供的工作区截图，保留侧栏和标题栏。空会话在中间选择图书，消息替换空会话引导。底部多行输入区包含更多、模式、模型和发送或停止。连接设置由侧栏底部和输入区共用，窄窗中字段上下排列。
 
 - 图书入口见 R012。摘录库的「问 AI」保留单条提问，只把选中条目的原文放入问题草稿。主动发送才发起模型请求。当前会话的成功问答随追问发送，切页保留，换模型地址清除，清空或退出后不写入磁盘。选文送入添加页时保护已有草稿。接收选文前关闭自动生成，选文和后续修改保留在本机，主动选择生成时才会发送。
 - 摘录检索完全本地执行。联网检索只发送搜索词，默认并行查询中文维基百科与 Crossref，配置 SearXNG 后改用单一服务。提供来源编号、摘要和链接，允许一个检索源出错时继续阅读另一源的结果。
@@ -169,7 +171,7 @@ void random_round();
 
 ## highlights R008 整份 PDF 的高亮原文
 
-用户明确只要高亮部分。SDK 文件选择器将 PDF 转交同目录独立进程 ExcerptPdfReader，在本机遍历物理页，识别 Highlight 注释并将 QuadPoints 转换到文字坐标系，按字形中心归属还原一条高亮的原文及换行。出处包含文件名和物理页码。批注留言、下划线、邻近未标记正文均不入选。遇到缺失范围、文字不可读的高亮时报告页码，不把残缺的多行内容当作完整摘录。
+用户明确只要高亮部分。文件选择器将 PDF 转交同目录独立进程 ExcerptPdfReader，在本机遍历物理页，识别 Highlight 注释并将 QuadPoints 转换到文字坐标系，按字形中心归属还原一条高亮的原文及换行。出处包含文件名和物理页码。批注留言、下划线、邻近未标记正文均不入选。遇到缺失范围、文字不可读的高亮时报告页码，不把残缺的多行内容当作完整摘录。
 
 读取中可取消，文件错误、进程异常、超限或 60 秒无进度时结束。只有取得可用结果后才替换预览，放弃旧草稿前须确认。文件内容不自动进入模型或摘录库。验收见 tests/pdf_test.cpp 与 ui_test 的 pdfBatch。
 
@@ -204,6 +206,6 @@ Library::batch 接受 BatchChange 列表。索引 -1 表示追加，其余行要
 1. collectBooks 从已保存记录的出处构建只读书目，按书在库中首次出现的顺序排列。去除两端空白、外层书名号、PDF 页码及 .pdf 后缀后再统一加书名号。不改文件、不从正文或主题猜书名。无有效出处时跳过该条。
 2. 同名书仅有一位明确作者时，缺作者的记录归入该书。有多个明确作者时按作者拆分，缺作者的记录单列「作者未填」。同名书只在选项里追加作者以便区分。重新进入助手时，按书名和作者恢复选择，避免批量整理后书目下标发生变化。
 3. 点击「聊聊这本书」后，bookDraft 根据所选书目下标和当前原文构建可见草稿。首行是可直接替换的问题，第二行标明图书和引用条数。其后只附带编号、可用的页码、说话人和多行原文。各条正文合计上限为 12,000 个 UTF-16 单元，优先保留整条，放不下的后续条目跳过。若首条过长，避开代理对切分并标明截断。未全部引用时显示实际引用数和总数。
-4. 选书与准备草稿仅在本地进行。切书时自动更新未编辑的图书草稿，在两种搜索模式间往返也保持选书与草稿一致。手改后保留输入，替换前需通过 SDK 确认。主动发送时复用 R007 对话通道，模型只接收可见提问和当前会话上下文。三种模式各用独立的 QTextDocument，保存自己的输入、光标与撤销记录，避免搜索误发对话中的摘录。新对话清空历史和三份输入后可重新选书。请求期间书目发生变化，取消或失败后保留原草稿并提示核对。
+4. 选书与准备草稿仅在本地进行。切书时自动更新未编辑的图书草稿，在两种搜索模式间往返也保持选书与草稿一致。手改后保留输入，替换前需弹窗确认。主动发送时复用 R007 对话通道，模型只接收可见提问和当前会话上下文。三种模式各用独立的 QTextDocument，保存自己的输入、光标与撤销记录，避免搜索误发对话中的摘录。新对话清空历史和三份输入后可重新选书。请求期间书目发生变化，取消或失败后保留原草稿并提示核对。
 
 验收见 tests/books_test.cpp 的书目、同名作者、页码、长文本和异常行测试，以及 UiTest::bookPicker、bookDraftGuard、bookRefresh、bookMode、bookUndo、speaker、assistant 和 assistantSafety。界面预览见 [宽屏](../assistant.png)、[窄屏](../assistant-compact.png) 与 [提问草稿](../assistant-book.png)。

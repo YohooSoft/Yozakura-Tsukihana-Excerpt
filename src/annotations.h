@@ -22,7 +22,7 @@ std::optional<GenerationOptions> askGeneration(QWidget &window, const AiConfig &
 
 class AnnotationEditor : public QWidget {
 public:
-    AnnotationEditor(tsukihana::windows::DataBinding &binding, bool batch);
+    AnnotationEditor(ExcerptUi::DataBinding &binding, bool batch);
     void display(const Entry &entry);
     void read(Entry &entry) const;
     void reset();
@@ -32,16 +32,16 @@ public:
     QCheckBox *automatic = nullptr;
 
 private:
-    tsukihana::windows::DataBinding &fields;
-    tsukihana::windows::Disclosure *toggle;
+    ExcerptUi::DataBinding &fields;
+    ExcerptUi::Disclosure *toggle;
     QLabel *caption;
 };
 
 // Watches only the unsaved capture draft. Batch generation has its own lifecycle.
 class CaptureGeneration : public QObject {
 public:
-    CaptureGeneration(tsukihana::windows::WorkspaceWindow &host, Assistant &assistant,
-                      tsukihana::windows::DataBinding &draft, AnnotationEditor &editor, QLabel &status);
+    CaptureGeneration(ExcerptUi::WorkspaceWindow &host, Assistant &assistant,
+                      ExcerptUi::DataBinding &draft, AnnotationEditor &editor, QLabel &status);
     bool readyToSave();
 
 private:
@@ -53,9 +53,9 @@ private:
     bool configured() const;
     void cancel();
 
-    tsukihana::windows::WorkspaceWindow &window;
+    ExcerptUi::WorkspaceWindow &window;
     Assistant &assistant;
-    tsukihana::windows::DataBinding &draft;
+    ExcerptUi::DataBinding &draft;
     AnnotationEditor &editor;
     QLabel &status;
     Generator generator;

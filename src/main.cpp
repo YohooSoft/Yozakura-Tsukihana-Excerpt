@@ -9,7 +9,7 @@
 #include <QTimer>
 #include <memory>
 
-using namespace tsukihana::windows;
+using namespace ExcerptUi;
 Q_LOGGING_CATEGORY(startup, "excerpt.startup", QtInfoMsg)
 
 int main(int argc, char **argv)

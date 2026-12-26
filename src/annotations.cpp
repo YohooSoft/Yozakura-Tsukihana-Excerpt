@@ -8,7 +8,7 @@
 #include <limits>
 
 using namespace PageWidgets;
-using namespace tsukihana::windows;
+using namespace ExcerptUi;
 
 GenerationInput GenerationOptions::input(const Entry &entry) const
 {

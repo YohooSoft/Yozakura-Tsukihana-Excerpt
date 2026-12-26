@@ -14,8 +14,13 @@
 #include <QTimer>
 #include <QtTest>
 
-using tsukihana::windows::FileDialog;
-using tsukihana::windows::WorkspaceWindow;
+#ifdef EXCERPT_USE_SDK
+using ExcerptUi::FileDialog;
+#else
+#include <QFileDialog>
+using FileDialog = QFileDialog;
+#endif
+using ExcerptUi::WorkspaceWindow;
 
 namespace {
 bool writeFile(const QString &path, const QByteArray &data)
@@ -42,7 +47,7 @@ struct Session {
     QPushButton *button(const QString &name) { return window.findChild<QPushButton *>(name); }
 };
 
-// SDK sheets run their own event loop. Bound the wait even if the expected
+// Modal dialogs run their own event loop. Bound the wait even if the expected
 // button disappears or a different dialog is shown.
 template<class Action, class Respond>
 bool answerSheets(WorkspaceWindow &window, Action action, Respond respond, int expected = 1)
@@ -61,9 +66,11 @@ bool answerSheets(WorkspaceWindow &window, Action action, Respond respond, int e
     QObject::connect(&poll, &QTimer::timeout, &window, [&] {
         auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
         if (!dialog || dialog == previous) return;
+        auto *owner = dialog->parentWidget() ? dialog->parentWidget()->window() : nullptr;
+        const bool nested = previous && owner == previous && previous->parentWidget() &&
+                            previous->parentWidget()->window() == &window;
         previous = dialog;
-        if (answered < expected && dialog->parentWidget() &&
-            dialog->parentWidget()->window() == &window && respond(dialog)) {
+        if (answered < expected && (owner == &window || nested) && respond(dialog)) {
             ++answered;
         } else {
             failed = true;
@@ -95,6 +102,7 @@ bool selectImport(WorkspaceWindow &window, QPushButton *button, const QString &p
             picker->reject();
             return true;
         }
+#ifdef EXCERPT_USE_SDK
         auto *files = picker->findChild<QListView *>("fileEntries");
         const QFileInfo info(path);
         if (!files || !picker->setDirectory(info.absolutePath())) return false;
@@ -112,6 +120,14 @@ bool selectImport(WorkspaceWindow &window, QPushButton *button, const QString &p
         }, 2000)) return false;
         files->setCurrentIndex(item);
         picker->accept();
+#else
+        if (picker->acceptMode() != QFileDialog::AcceptOpen) return false;
+        // Qt keeps an actively edited file name when selectFile() is called.
+        picker->setFocus();
+        picker->selectFile(path);
+        if (picker->selectedFiles().value(0) != path) return false;
+        dialog->accept();
+#endif
         return true;
     }, mode == ShortText::NoPrompt ? 1 : 2);
 }

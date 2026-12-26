@@ -12,8 +12,8 @@
 #include <numeric>
 #include <utility>
 
-using tsukihana::windows::Files;
-using tsukihana::windows::FileTarget;
+using ExcerptUi::Files;
+using ExcerptUi::FileTarget;
 
 namespace {
 const QString unavailable = QStringLiteral("摘录库未成功加载，无法操作。");

@@ -1,6 +1,6 @@
 # 摘录
 
-用来收藏、查找和复习句子、词语与知识笔记的本地桌面应用。界面基于 [Tsukihana Windows SDK](https://github.com/YohooSoft/Yozakura-Tsukihana-Windows-SDK) 的 Qt 6 工作区。摘录库保存在本机，无需登录。联网检索和模型功能按需使用。
+用来收藏、查找和复习句子、词语与知识笔记的本地桌面应用。使用 Qt 6，公开源码可以独立构建。摘录库保存在本机，无需登录。联网检索和模型功能按需使用。
 
 ![摘录库与阅读详情](docs/library.png)
 
@@ -57,7 +57,7 @@ PDF 需有可提取文字和真实高亮批注。扫描图片、已压平的彩�
 
 文件使用 UTF-8，每行一条，用竖线分隔字段。接受 LF、CRLF 和末行无换行。遇到乱码、列数错误或无效字段时整批取消。旧版使用系统编码，如果旧文件采用其他编码，请先把副本转为 UTF-8。导出会写出全部已保存的数据，不受筛选条件影响。
 
-库文件在 Qt 的 `AppDataLocation/zhailu.cau`。Linux 默认路径为 `~/.local/share/org.yohoosoft/org.yohoosoft.Excerpt/zhailu.cau`。保存时先核对已加载内容，再通过 SDK 临时文件提交。请避免用其他程序同时编辑该文件。
+库文件在 Qt 的 `AppDataLocation/zhailu.cau`。Linux 默认路径为 `~/.local/share/org.yohoosoft/org.yohoosoft.Excerpt/zhailu.cau`。保存时先核对已加载内容，再通过临时文件提交。请避免用其他程序同时编辑该文件。
 
 包含标签或译文时，应用保存和导出带 `#!Excerpt-cau-v4` 文件头的十列文件。第八列用英文逗号连接标签。正文与译文都用 `\n` 表示换行、`\\` 表示反斜线。请使用支持 v4 的版本打开。
 
@@ -71,22 +71,27 @@ PDF 需有可提取文字和真实高亮批注。扫描图片、已压平的彩�
 
 ## 构建与测试
 
-Linux 还需要 pkg-config 和 Poppler 的 C++ 内部头文件。Ubuntu 22.04 可安装 `pkg-config libpoppler-private-dev poppler-data`。已验证 Poppler 22.02，其他版本的内部 API 可能不同。部署时将 `ExcerptPdfReader` 和 `Excerpt` 放在同一目录。
+需要 CMake 3.22+、C++17、Qt 6.2+（Widgets、Network 和测试用的 Test）、pkg-config 和 Poppler 的 C++ 内部头文件。桌面程序由 Qt Network 直接连接模型，无需 Node.js 或 Python。
 
-需要 CMake 3.22+、C++17、Qt 6.2+ Widgets、Network、Test，以及 SDK 0.6。下面的 Linux 命令假设有私有 SDK 仓库的读取权限，系统已安装 SDK 构建依赖。SDK 源码放在仓库外。已有安装时直接把 CMAKE_PREFIX_PATH 指向安装目录。
+在 Ubuntu 22.04 上，进入项目根目录后运行以下命令。其他系统请留意 Poppler 内部 API 的版本差异，已验证的版本是 22.02。
 
 ```sh
-git clone git@github.com:YohooSoft/Yozakura-Tsukihana-Windows-SDK.git ../excerpt-sdk
-git -C ../excerpt-sdk checkout --detach cbab090eddef40bf07cc6f560e55a2bc898387ce
-cmake -S ../excerpt-sdk -B build/sdk -DCMAKE_BUILD_TYPE=Release \
-  -DTSUKIHANA_BUILD_TESTS=OFF -DTSUKIHANA_BUILD_EXAMPLES=OFF -DTSUKIHANA_BUILD_TOOLS=OFF
-cmake --build build/sdk --parallel
-cmake --install build/sdk --prefix "$PWD/build/prefix"
-cmake -S . -B build/app -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/prefix"
+sudo apt install build-essential cmake qt6-base-dev pkg-config libpoppler-private-dev poppler-data
+cmake -S . -B build/app -DCMAKE_BUILD_TYPE=Release
 cmake --build build/app --parallel
 ctest --test-dir build/app --output-on-failure
 ./build/app/Excerpt
 ```
+
+配置时查看 `Excerpt UI` 一行。默认优先使用本机已安装的 Tsukihana Windows SDK 0.6，找不到时自动使用 Qt 6 Widgets。私有 SDK 不随项目分发，构建过程也不会下载它。两种界面使用相同的摘录库和设置。
+
+| CMake 参数 | 构建方式 |
+| --- | --- |
+| `-DEXCERPT_UI=AUTO`（默认） | 优先使用已安装的 SDK，可通过 `CMAKE_PREFIX_PATH` 指定安装目录 |
+| `-DEXCERPT_UI=QT` | 直接使用 Qt 6，跳过 SDK 查找 |
+| `-DEXCERPT_UI=SDK` | 仅使用 SDK，缺失时配置失败 |
+
+执行 `cmake --install build/app --prefix "$PWD/dist"` 后，程序和 PDF 提取工具都在 `dist/bin` 中。移动程序时将 `ExcerptPdfReader` 和 `Excerpt` 放在同一目录。
 
 仅构建程序时可加 `-DBUILD_TESTING=OFF`。生成预览时使用独立临时库和示例诗句，不读取用户摘录。预览只创建新的 PNG 文件，指定文件已存在时会停止。可选页面有 library、capture、assistant、batch、review、progress。
 

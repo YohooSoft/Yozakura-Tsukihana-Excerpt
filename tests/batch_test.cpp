@@ -4,7 +4,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-using tsukihana::windows::Files;
+using ExcerptUi::Files;
 
 namespace {
 const Entry first{"甲", {}, {}, {}, "词语", {}};

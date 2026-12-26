@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <limits>
 
-using namespace tsukihana::windows;
+using namespace ExcerptUi;
 
 namespace {
 using namespace PageWidgets;
@@ -48,6 +48,11 @@ QIcon assistantIcon(const QWidget &window)
         p.drawLine(13,4,19,4);
         p.end();
         icon.addPixmap(image);
+        QPainter selected(&image);
+        selected.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        selected.fillRect(image.rect(), window.palette().highlightedText());
+        selected.end();
+        icon.addPixmap(image, QIcon::Selected);
     }
     return icon;
 }
