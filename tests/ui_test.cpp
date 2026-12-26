@@ -1,3 +1,6 @@
+#include "sample_pdf.h"
+#include "test_server.h"
+#include <QSettings>
 #include "pages.h"
 
 #include <QComboBox>
@@ -146,7 +149,15 @@ bool selectExport(WorkspaceWindow &window, QPushButton *button, const QString &p
 class UiTest : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase() {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
+    }
     void launch();
+    void pdfBatch();
+    void assistant();
+    void assistantSafety();
+    void classification();
     void guard();
     void capture_rows();
     void multiline();
@@ -155,6 +166,8 @@ private slots:
     void progress();
     void random_round_data();
     void random_round();
+private:
+    QTemporaryDir config;
 };
 
 void UiTest::launch()
@@ -169,7 +182,7 @@ void UiTest::launch()
     auto *results = window.findChild<QListWidget *>("results");
     QVERIFY(sidebar && results);
     QCOMPARE(results->count(), 0);
-    const QStringList ids{"library", "capture", "review", "progress"};
+    const QStringList ids{"library", "capture", "assistant", "batch", "review", "progress"};
     QCOMPARE(window.pageIds(), ids);
     QCOMPARE(sidebar->count(), ids.size());
     for (bool compact : {false, true}) {
@@ -678,6 +691,218 @@ void UiTest::random_round()
         for (int i = 0; i < count; ++i)
             QCOMPARE(session.library.entries().at(i).text, original.at(i));
     }
+}
+
+static bool decide(Session &session, const QString &action, bool accept = true)
+{
+    return answerSheets(session.window, [&] { session.button(action)->click(); }, [accept](QDialog *sheet) {
+        auto *button = sheet->findChild<QPushButton *>(accept ? "dialogAccept" : "dialogCancel");
+        if (!button) return false;
+        button->click();
+        return true;
+    });
+}
+
+void UiTest::pdfBatch()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    s.show();
+    const auto path = dir.filePath("摘录 样本.pdf");
+    QVERIFY(writeFile(path, sample()));
+    auto *rows = s.window.findChild<QListWidget *>("batchRows");
+    auto *text = s.window.findChild<QPlainTextEdit *>("batchText");
+    QVERIFY(selectImport(s.window, s.button("import"), path));
+    QTRY_COMPARE(rows->count(), 3);
+    QCOMPARE(s.window.currentPageId(), "batch");
+    QCOMPARE(text->toPlainText(), "Alpha beta\ndelta");
+    QCOMPARE(s.edit("batch_出处")->text(), "摘录 样本.pdf · 第 1 页");
+    QCOMPARE(s.library.entries().size(), 0);
+    rows->item(1)->setCheckState(Qt::Unchecked);
+    rows->setCurrentRow(2);
+    text->setPlainText("invalid|field");
+    rows->setCurrentRow(0);
+    s.button("saveBatch")->click();
+    QCOMPARE(rows->currentRow(), 2);
+    QVERIFY(s.label("batchStatus")->text().contains("勾选项中第 2 条"));
+    text->setPlainText("gamma");
+    s.edit("bulkValue")->setText("高亮");
+    s.button("bulkApply")->click();
+    QVERIFY(decide(s, "saveBatch", false));
+    QCOMPARE(s.library.entries().size(), 0);
+    QVERIFY(decide(s, "saveBatch"));
+    QCOMPARE(s.library.entries().size(), 2);
+    QCOMPARE(s.library.entries().last().source, "摘录 样本.pdf · 第 3 页");
+    QCOMPARE(s.library.entries().first().theme, "高亮");
+    QCOMPARE(rows->count(), 1);
+    QCOMPARE(rows->item(0)->checkState(), Qt::Unchecked);
+    QCOMPARE(text->toPlainText(), "lph");
+    QVERIFY(s.edit("batch_主题")->text().isEmpty());
+    text->setPlainText("原文\n第二行");
+    QVERIFY(decide(s, "saveBatch"));
+    QCOMPARE(s.library.entries().last().text, "原文\n第二行");
+    QVERIFY(selectImport(s.window, s.button("readPdf"), path));
+    QTRY_COMPARE(rows->count(), 3);
+    s.edit("bulkValue")->setText("高亮");
+    s.button("bulkApply")->click();
+    QVERIFY(decide(s, "saveBatch"));
+    QCOMPARE(s.library.entries().size(), 4);
+    QVERIFY(s.label("batchStatus")->text().contains("跳过 2 条"));
+    s.window.setCurrentPage("library");
+    s.edit("query")->setText("第二行");
+    s.window.setCurrentPage("batch");
+    s.button("loadBatch")->click();
+    QCOMPARE(rows->count(), 1);
+    QCOMPARE(text->toPlainText(), "原文\n第二行");
+    s.edit("batch_作者")->setText("编辑");
+    QVERIFY(decide(s, "saveBatch"));
+    QCOMPARE(s.library.entries().at(2).author, "编辑");
+    QCOMPARE(s.library.entries().at(1).author, "");
+}
+
+void UiTest::assistant()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    QVERIFY(s.library.add({"本地摘录\n月光", "夜色","诗集",{},"句子",{}}).isEmpty());
+    s.show();
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    auto *mode = s.window.findChild<QComboBox *>("aiMode");
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    auto *output = s.window.findChild<QPlainTextEdit *>("conversation");
+    s.button("discuss")->click();
+    QCOMPARE(s.window.currentPageId(),"assistant");
+    QVERIFY(input->toPlainText().contains("月光"));
+    s.edit("ai_endpoint")->setText(server.base() + "/v1");
+    s.edit("ai_model")->setText("mock");
+    s.edit("ai_key")->setText("secret");
+    s.button("send")->click();
+    QTRY_VERIFY(output->toPlainText().contains("你好"));
+    input->setPlainText("再说说");
+    s.button("send")->click();
+    QTRY_VERIFY(!input->isReadOnly());
+    QCOMPARE(server.requests.size(), 2);
+    QVERIFY(server.requests.last().contains("月光"));
+    QVERIFY(server.requests.last().contains("你好"));
+    s.button("newChat")->click();
+    mode->setCurrentIndex(2);
+    input->setPlainText("夜色");
+    s.button("send")->click();
+    QVERIFY(output->toPlainText().contains("诗集"));
+    QVERIFY(decide(s, "explain", false));
+    QCOMPARE(server.requests.size(), 2);
+    QVERIFY(decide(s, "explain"));
+    QTRY_VERIFY(!input->isReadOnly());
+    QVERIFY(server.requests.last().contains("诗集"));
+    QVERIFY(!server.requests.last().contains("再说说"));
+    s.edit("ai_search")->setText(server.base());
+    server.respond = [](const auto &) {
+        return http(R"({"results":[{"title":"研究文章","url":"https://example.org/article","content":"文献摘要"}]})");
+    };
+    mode->setCurrentIndex(1);
+    input->setPlainText("搜索");
+    s.button("send")->click();
+    QTRY_VERIFY(output->toPlainText().contains("https://example.org/article"));
+    QVERIFY(!server.requests.last().contains("secret"));
+    QVERIFY(!server.requests.last().contains("诗集"));
+    output->selectAll();
+    s.button("quote")->click();
+    QCOMPARE(s.window.currentPageId(), "capture");
+    QVERIFY(s.body()->toPlainText().contains("文献摘要"));
+    QCOMPARE(s.library.entries().size(),1);
+    s.edit("ai_endpoint")->setText("https://example.org/v1");
+    QVERIFY(s.edit("ai_key")->text().isEmpty());
+    QVERIFY(output->toPlainText().isEmpty());
+}
+
+void UiTest::assistantSafety()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    QVERIFY(s.library.add({"私人资料","摘录","读书",{},"句子",{}}).isEmpty());
+    s.show();
+    s.window.setCurrentPage("assistant");
+    auto *input = s.window.findChild<QPlainTextEdit *>("question");
+    auto *output = s.window.findChild<QPlainTextEdit *>("conversation");
+    auto *mode = s.window.findChild<QComboBox *>("aiMode");
+    s.button("talk")->click();
+    QVERIFY(input->toPlainText().contains("私人资料"));
+    s.edit("ai_endpoint")->clear();
+    mode->setCurrentIndex(2);
+    input->setPlainText("读书");
+    s.button("send")->click();
+    QVERIFY(s.button("explain")->isVisible());
+    s.button("explain")->click();
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QVERIFY(answerSheets(s.window,[&] { s.button("modelButton")->click(); }, [&](QDialog *sheet) {
+        s.edit("ai_endpoint")->setText(server.base());
+        s.edit("ai_model")->setText("test");
+        sheet->accept();
+        return true;
+    }));
+    QVERIFY(output->toPlainText().contains("私人资料"));
+    QVERIFY(s.button("explain")->isVisible());
+    input->setPlainText("无结果");
+    s.button("send")->click();
+    QVERIFY(!s.button("explain")->isVisible());
+    QVERIFY(server.requests.isEmpty());
+    s.button("newChat")->click();
+    QVERIFY(!output->isVisible());
+    QVERIFY(s.button("talk")->isVisible());
+}
+
+void UiTest::classification()
+{
+    QTemporaryDir dir;
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    for (int i = 0; i < 14; ++i)
+        QVERIFY(s.library.add({QString("第%1项").arg(i), "旧主题","隐私出处",{},"句子",{}}).isEmpty());
+    s.show();
+    Server server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    s.edit("ai_endpoint")->setText(server.base());
+    s.edit("ai_model")->setText("mock");
+    bool valid = false;
+    server.respond = [&](const auto &request) {
+        const auto body = QJsonDocument::fromJson(request.mid(request.indexOf("\r\n\r\n")+4)).object();
+        const auto items = body["messages"].toArray().last().toObject().value("content").toString();
+        QJsonArray array;
+        for (const QJsonValue item : QJsonDocument::fromJson(items.toUtf8()).array()) {
+            const int id = item.toObject().value("id").toInt();
+            array.prepend(QJsonObject{{"id", !valid && id == 12 ? 0 : id}, {"theme",QString("新%1").arg(id)}});
+        }
+        const auto reply = QString::fromUtf8(QJsonDocument(array).toJson());
+        const QJsonObject choice{{"message", QJsonObject{{"content", reply}}}};
+        return http(QJsonDocument(QJsonObject{{"choices",QJsonArray{choice}}}).toJson());
+    };
+    s.window.setCurrentPage("batch");
+    s.button("loadBatch")->click();
+    s.button("selectBatch")->click();
+    auto *list = s.window.findChild<QListWidget *>("batchRows");
+    list->item(13)->setCheckState(Qt::Unchecked);
+    QVERIFY(decide(s, "classify", false));
+    QVERIFY(server.requests.isEmpty());
+    QVERIFY(decide(s, "classify"));
+    QTRY_VERIFY(s.label("batchStatus")->text().contains("未应用"));
+    QCOMPARE(server.requests.size(), 2);
+    QCOMPARE(s.edit("batch_主题")->text(), "旧主题");
+    valid = true;
+    QVERIFY(decide(s, "classify"));
+    QTRY_COMPARE(s.edit("batch_主题")->text(), "新0");
+    for (const auto &request : server.requests) {
+        QVERIFY(!request.contains("第13项"));
+        QVERIFY(!request.contains("隐私出处"));
+    }
+    QCOMPARE(s.library.entries().first().theme, "旧主题");
+    QVERIFY(decide(s, "saveBatch"));
+    QCOMPARE(s.library.entries().at(12).theme, "新12");
+    QCOMPARE(s.library.entries().last().theme, "旧主题");
 }
 
 QTEST_MAIN(UiTest)

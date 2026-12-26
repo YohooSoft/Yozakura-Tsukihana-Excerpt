@@ -7,6 +7,16 @@
 
 struct Entry {
     QString text, theme, source, author, type, meaning;
+    bool operator==(const Entry &other) const;
+};
+
+struct BatchChange {
+    int index; // -1 appends, otherwise before must match the original row at index.
+    Entry before, after;
+};
+
+struct BatchResult {
+    int added = 0, updated = 0, merged = 0;
 };
 
 class Library {
@@ -14,6 +24,7 @@ public:
     explicit Library(QString path);
     QString load();
     QString add(const Entry &entry);
+    QString batch(const QList<BatchChange> &changes, BatchResult &result, bool apply, int *invalid = nullptr);
     QString importFile(const QString &path, const QString &shortType, int &added);
     QString exportFile(const tsukihana::windows::FileTarget &target) const;
     const QList<Entry> &entries() const { return rows_; }
@@ -22,6 +33,7 @@ public:
     int initialCount() const { return initialCount_; }
 
 private:
+    QString checkSnapshot() const;
     QString commit(QList<Entry> candidate);
 
     QString path_;

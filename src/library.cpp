@@ -138,6 +138,12 @@ bool sameFile(const QString &left, const QString &right)
 }
 } // namespace
 
+bool Entry::operator==(const Entry &other) const
+{
+    return text == other.text && theme == other.theme && source == other.source &&
+           author == other.author && type == other.type && meaning == other.meaning;
+}
+
 Library::Library(QString path) : path_(std::move(path)) {}
 
 QString Library::load()
@@ -159,17 +165,28 @@ QString Library::load()
     return {};
 }
 
+QString Library::checkSnapshot() const
+{
+    const QFileInfo file(path_);
+    if (file.isSymLink()) return "请选择有效的摘录库文件。";
+    if (snapshot_) {
+        QByteArray current;
+        QString error;
+        if (!Files::readBytes(path_, current, &error)) return error;
+        if (current == *snapshot_) return {};
+    } else if (!file.exists()) {
+        return {};
+    }
+    return "摘录库已被其他程序修改，请重新打开后再保存。";
+}
+
 QString Library::commit(QList<Entry> candidate)
 {
     const auto bytes = encode(candidate);
-    QString error;
-    if (snapshot_) {
-        QByteArray current;
-        if (!Files::readBytes(path_, current, &error)) return error;
-        if (current != *snapshot_) return "摘录库已被其他程序修改，请重新打开后再保存。";
-    } else if (!QDir().mkpath(QFileInfo(path_).absolutePath())) {
+    QString error = checkSnapshot();
+    if (!error.isEmpty()) return error;
+    if (!snapshot_ && !QDir().mkpath(QFileInfo(path_).absolutePath()))
         return "无法创建摘录库所在的目录。";
-    }
     if (!Files::writeBytes({path_, snapshot_.has_value()}, bytes, &error)) return error;
     snapshot_ = bytes;
     rows_ = std::move(candidate);
@@ -180,12 +197,68 @@ QString Library::add(const Entry &entry)
 {
     if (!ready_) return unavailable;
     if (const auto error = validate(entry); !error.isEmpty()) return error;
-    const auto key = record(entry);
-    for (const auto &row : entries())
-        if (record(row) == key) return "这条摘录已存在，请勿重复录入。";
+    if (rows_.contains(entry)) return "这条摘录已存在，请勿重复录入。";
     auto candidate = rows_;
     candidate.append(entry);
     return commit(std::move(candidate));
+}
+
+QString Library::batch(const QList<BatchChange> &changes, BatchResult &result, bool apply, int *invalid)
+{
+    result = {};
+    if (invalid) *invalid = -1;
+    if (!ready_) return unavailable;
+    if (changes.isEmpty()) return {};
+
+    QList<const Entry *> edits(rows_.size(), nullptr);
+    for (qsizetype i = 0; i < changes.size(); ++i) {
+        const auto &change = changes.at(i);
+        if (invalid) *invalid = i;
+        if (const auto error = validate(change.after); !error.isEmpty())
+            return QString("勾选项中第 %1 条：%2").arg(i + 1).arg(error);
+        const int index = change.index;
+        if (index == -1) continue;
+        if (index < 0 || index >= rows_.size() || !(rows_.at(index) == change.before))
+            return QString("第 %1 条与原摘录不符，请重新选择。").arg(i + 1);
+        if (edits.at(index))
+            return QString("第 %1 条重复选择了同一条摘录。").arg(i + 1);
+        edits[index] = &change.after;
+    }
+
+    if (invalid) *invalid = -1;
+
+    // Reserve unchanged rows first. A correction can merge into one, but must
+    // never move it or prevent two edits from swapping their original values.
+    QSet<QString> seen;
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (edits.at(i) && *edits.at(i) == rows_.at(i)) edits[i] = nullptr;
+        if (!edits.at(i)) seen.insert(record(rows_.at(i)));
+    }
+
+    BatchResult counts;
+    QList<Entry> candidate;
+    candidate.reserve(rows_.size());
+    auto include = [&](const Entry &entry, int &count) {
+        const auto key = record(entry);
+        if (seen.contains(key)) {
+            ++counts.merged;
+            return;
+        }
+        seen.insert(key);
+        candidate.append(entry);
+        ++count;
+    };
+    for (qsizetype i = 0; i < rows_.size(); ++i) {
+        if (const auto *edit = edits.at(i)) include(*edit, counts.updated);
+        else candidate.append(rows_.at(i));
+    }
+    for (const auto &change : changes)
+        if (change.index == -1) include(change.after, counts.added);
+
+    const auto error = apply && candidate != rows_ ? commit(std::move(candidate)) : checkSnapshot();
+    if (!error.isEmpty()) return error;
+    result = counts;
+    return {};
 }
 
 QString Library::importFile(const QString &path, const QString &shortType, int &added)

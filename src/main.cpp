@@ -22,7 +22,7 @@ int main(int argc, char **argv)
     cli.addOption({"preview", "保存预览图后退出（独立实例）", "image"});
     cli.addOption({"preview-width", "预览宽度 360–4096", "width", "1120"});
     cli.addOption({"preview-theme", "预览主题 light 或 dark", "theme"});
-    cli.addOption({"preview-page", "预览页面 library、capture、review、progress", "page", "library"});
+    cli.addOption({"preview-page", "预览页面 library、capture、assistant、batch、review、progress", "page", "library"});
     cli.process(app);
     const bool preview = cli.isSet("preview");
     const int width = cli.value("preview-width").toInt();

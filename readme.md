@@ -1,8 +1,29 @@
 # 摘录 · Yozakura Tsukihana Excerpt
 
-用来收藏、查找和复习句子、词语与知识笔记的本地桌面应用。界面基于 [Tsukihana Windows SDK](https://github.com/YohooSoft/Yozakura-Tsukihana-Windows-SDK) 的 Qt 6 工作区。数据存放在当前用户的设备上，无需登录。
+用来收藏、查找和复习句子、词语与知识笔记的本地桌面应用。界面基于 [Tsukihana Windows SDK](https://github.com/YohooSoft/Yozakura-Tsukihana-Windows-SDK) 的 Qt 6 工作区。摘录库保存在本机，无需登录。联网检索和模型功能按需使用。
 
 ![摘录库与阅读详情](docs/library.png)
+
+## AI 助手
+
+![AI 助手](docs/assistant.png)
+
+从「摘录库」点「问 AI」，或在助手中选一条摘录，点「聊聊这条」。问题会填入底栏，可编辑后发送。回车换行，Ctrl+Enter 发送。对话支持追问，选中文字可点「摘录选文」带到录入页核对。新对话会清空上下文，退出不会保存对话。
+
+- **查摘录库** 在本机搜索正文、作者、出处、主题和意思，最多展示前十条。点「AI 解读」并确认，才会把这次显示的结果、搜索词和当前模型对话发给模型。
+- **联网查资料** 仅发送搜索词，默认查[中文维基百科](https://www.mediawiki.org/wiki/API:Search)和 [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)，返回编号、摘要和来源链接。也可在设置中填入支持 [JSON 搜索](https://docs.searxng.org/dev/search_api.html) 的 SearXNG 地址来替代默认来源。解读基于检索结果，请回到原始资料核对。
+- **对话与分类** 在左下「设置」或输入框右下填写服务地址、模型名和密钥。使用 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 兼容接口。可填基址如 `https://api.openai.com/v1` 或完整的 `/chat/completions` 地址。本机服务可用 `http://localhost:11434/v1` 等回环地址并留空密钥，云端要求 HTTPS 和密钥。模型须已在对应服务可用。模型名、模型地址和自定义搜索地址在本机保留，密钥只用于当前进程。改模型地址会清除密钥及已有模型对话。不要在地址中嵌入凭据。
+
+## 整份 PDF 高亮与批量整理
+
+1. 在「批量整理」点「提取 PDF 高亮」，或从摘录库导入 PDF。程序在本机逐页读取 Highlight 批注对应的文字，每处高亮生成一条待选摘录，保留正文换行，出处包含文件名和从 1 开始的物理页码。默认类型为知识笔记。下划线、批注留言和一般正文不会导入。
+2. 也可先在摘录库搜索或筛选，再点「载入库中结果」。点列表切换当前条目，勾选框决定处理范围。可逐条编辑，或在底栏对勾选项统一填写主题、作者、出处、意思或类型。统一填写出处会替换原页码。
+3. 「AI 分类」经确认后分批发送勾选的正文，生成可修改的主题建议。不会上传 PDF 文件、作者或独立的出处字段。取消、网络失败、编号不符或返回内容不完整时，整次分类不生效。
+4. 「去重并保存」先显示新增、修改与合并数量。确认后一次写入，未勾选的草稿保留。六字段完全相同才合并，同一引文的不同出处可以并存。字段中有竖线时会定位到该条，请修改或取消勾选。
+
+[批量整理预览](docs/batch.png) · [窄窗助手](docs/assistant-compact.png)
+
+PDF 需有可提取文字和真实高亮批注。扫描图片、已压平的彩色标记和受限制的文件可能无法读取。遇到文字层缺失或标注不完整，会提示检查相关页面。单文件上限为 512 MiB、10 万页、10 万条高亮，提取合计最多 8 Mi 个 UTF-16 代码单元。超过限制会停止并提示分卷。
 
 ## 从旧版迁入
 
@@ -27,6 +48,8 @@
 
 ## 构建与测试
 
+Linux 还需要 pkg-config 和 Poppler 的 C++ 内部头文件。Ubuntu 22.04 可安装 `pkg-config libpoppler-private-dev poppler-data`。已验证 Poppler 22.02，其他版本的内部 API 可能不同。部署时将 `ExcerptPdfReader` 和 `Excerpt` 放在同一目录。
+
 需要 CMake 3.22+、C++17、Qt 6.2+ Widgets、Network、Test，以及 SDK 0.6。下面的 Linux 命令假设有私有 SDK 仓库的读取权限，系统已安装 SDK 构建依赖。SDK 源码放在仓库外。已有安装时直接把 CMAKE_PREFIX_PATH 指向安装目录。
 
 ```sh
@@ -42,7 +65,7 @@ ctest --test-dir build/app --output-on-failure
 ./build/app/Excerpt
 ```
 
-仅构建程序时可加 `-DBUILD_TESTING=OFF`。生成预览时使用独立临时库和示例诗句，不读取用户摘录。预览只创建新的 PNG 文件，指定文件已存在时会停止。可选页面有 library、capture、review、progress。
+仅构建程序时可加 `-DBUILD_TESTING=OFF`。生成预览时使用独立临时库和示例诗句，不读取用户摘录。预览只创建新的 PNG 文件，指定文件已存在时会停止。可选页面有 library、capture、assistant、batch、review、progress。
 
 ```sh
 QT_QPA_PLATFORM=offscreen ./build/app/Excerpt --preview build/example.png \

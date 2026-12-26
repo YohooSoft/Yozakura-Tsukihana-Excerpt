@@ -1,3 +1,9 @@
+#include "pagewidgets.h"
+#include <QPainter>
+#include <QPainterPath>
+#include <QToolBar>
+#include "assistant.h"
+#include "batchpage.h"
 #include "pages.h"
 #include <QAction>
 #include <QComboBox>
@@ -17,36 +23,31 @@
 using namespace tsukihana::windows;
 
 namespace {
-const QStringList types{"句子", "词语", "知识笔记"};
+using namespace PageWidgets;
 
-template<class T>
-T *named(T *widget, const QString &name)
+QIcon assistantIcon(const QWidget &window)
 {
-    widget->setObjectName(name);
-    return widget;
-}
-
-QLabel *label(const QString &text, int size = 0, bool bold = false)
-{
-    auto *view = new QLabel(text);
-    view->setTextFormat(Qt::PlainText);
-    view->setWordWrap(true);
-    view->setMinimumWidth(0);
-    view->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    if (size) {
-        auto font = view->font();
-        font.setPointSize(size);
-        font.setBold(bold);
-        view->setFont(font);
+    QIcon icon;
+    for (int scale : {1,2,3}) {
+        QPixmap image(20*scale,20*scale);
+        image.setDevicePixelRatio(scale);
+        image.fill(Qt::transparent);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(window.palette().text(),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        QPainterPath star;
+        star.moveTo(9,3);
+        star.quadTo(9.8,10.2,16,11);
+        star.quadTo(9.8,11.8,9,19);
+        star.quadTo(8.2,11.8,2,11);
+        star.quadTo(8.2,10.2,9,3);
+        p.drawPath(star);
+        p.drawLine(16,1,16,7);
+        p.drawLine(13,4,19,4);
+        p.end();
+        icon.addPixmap(image);
     }
-    return view;
-}
-
-QPushButton *button(const QString &text, const QString &name, bool primary = false)
-{
-    auto *b = named(new QPushButton(text), name);
-    if (primary) Tahoe::setButtonStyle(*b, Tahoe::Button::Prominent);
-    return b;
+    return icon;
 }
 
 class EntryView : public QWidget {
@@ -94,6 +95,25 @@ public:
     {
         makeLibrary();
         makeCapture();
+        assistant = new Assistant(window, library, page("assistant", "AI 助手", ToolIcon::Inspector),
+            [this](const QString &text) {
+                if (draft->snapshot() != initial) return false;
+                draft->setValue("text", text);
+                draft->setValue("author", QString());
+                draft->setValue("source", QString());
+                draft->setValue("type", "知识笔记");
+                window.setCurrentPage("capture");
+                fields["text"]->setFocus();
+                return true;
+            });
+        batch = new BatchPage(window, library, *assistant, page("batch", "批量整理", ToolIcon::Sort),
+            [this] { return matches; }, [this] {
+                round.clear();
+                reviewEntryView->showEntry(nullptr);
+                reviewCount->clear();
+                next->setText("开始复习");
+                refresh();
+            });
         makeReview();
         makeProgress();
         auto *create = window.addTool(ToolIcon::Pencil, "添加摘录");
@@ -126,8 +146,13 @@ private:
         scroll->setWidget(body);
         scroll->viewport()->setAutoFillBackground(false);
         body->setAutoFillBackground(false);
-        window.addPage(id, title, scroll, toolIcon(icon, window));
-        if (id != "library") layout->addWidget(label(title, 15, true));
+        window.addPage(id, title, scroll, id == "assistant" ? assistantIcon(window) : toolIcon(icon, window));
+        if (id == "assistant") {
+            window.setPageExtendsUnderTitleBar(id, true);
+            const auto top = qMax(window.toolBar()->sizeHint().height(),2*m.pageInset)+m.groupGap;
+            layout->setContentsMargins(m.pageInset+m.controlGap, top, m.pageInset+m.controlGap,m.labelGap);
+        }
+        if (id != "library" && id != "assistant") layout->addWidget(label(title, 15, true));
         return layout;
     }
 
@@ -202,6 +227,14 @@ private:
         auto *footer = new QHBoxLayout;
         footer->addWidget(open);
         footer->addWidget(out);
+        auto *ask = button("问 AI", "discuss");
+        footer->addWidget(ask);
+        connect(ask, &QPushButton::clicked, this, [this] {
+            const int i = results->currentRow();
+            if (i >= 0) assistant->discuss(library.entries().at(matches.at(i)));
+        });
+        connect(results, &QListWidget::currentRowChanged, ask, [ask](int i) { ask->setEnabled(i >= 0); });
+        ask->setEnabled(false);
         footer->addWidget(count, 1);
         layout->addLayout(footer);
         connect(query, &QLineEdit::textChanged, this, [this] { search(); });
@@ -232,8 +265,10 @@ private:
 
     void importRows()
     {
-        const auto path = FileDialog::openFile(&window, {}, {{"摘录文件", {"cau","file"}}});
+        const auto path = FileDialog::openFile(&window, {}, {{"摘录与 PDF", {"cau","file","pdf"}}});
         if (path.isEmpty()) return;
+        if (QFileInfo(path).suffix().compare("pdf", Qt::CaseInsensitive) == 0)
+            return batch->openPdf(path);
         QString shortType = "词语";
         if (QFileInfo(path).suffix().toLower() == "file") {
             Presentation sheet(Presentation::Kind::Sheet, &window);
@@ -354,6 +389,7 @@ private:
         connect(&window, &WorkspaceWindow::currentPageChanged, this, update);
         update();
         window.setCloseGuard([this] {
+            if (batch && !batch->canDiscard()) return false;
             if (draft->snapshot() == initial) return true;
             const auto choice = Dialogs::confirmSave(&window, "未完成的摘录");
             if (choice == Dialogs::SaveChoice::Discard) return true;
@@ -444,7 +480,8 @@ private:
         const int total = library.entries().size();
         const int start = library.initialCount();
         const int delta = total - start;
-        summary->setText(QString("共 %1 条 · 本次新增 %2 条").arg(total).arg(delta));
+        summary->setText((delta < 0 ? QString("共 %1 条 · 本次减少 %2 条") :
+                             QString("共 %1 条 · 本次新增 %2 条")).arg(total).arg(qAbs(delta)));
         baseline->setText(QString("%1 条").arg(start));
         growth->setText(start ? QString::number(100.0 * delta / start, 'g', 6) + "%" : "暂无可比基数");
         next->setEnabled(total > 0);
@@ -455,6 +492,8 @@ private:
 
     WorkspaceWindow &window;
     Library &library;
+    Assistant *assistant;
+    BatchPage *batch = nullptr;
     SearchField *query;
     QList<QLineEdit *> criteria;
     QComboBox *filterType;
