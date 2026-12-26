@@ -1,4 +1,4 @@
-# 摘录 · Yozakura Tsukihana Excerpt
+# 摘录
 
 用来收藏、查找和复习句子、词语与知识笔记的本地桌面应用。界面基于 [Tsukihana Windows SDK](https://github.com/YohooSoft/Yozakura-Tsukihana-Windows-SDK) 的 Qt 6 工作区。摘录库保存在本机，无需登录。联网检索和模型功能按需使用。
 
