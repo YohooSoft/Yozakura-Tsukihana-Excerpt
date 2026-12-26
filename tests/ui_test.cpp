@@ -435,7 +435,10 @@ void UiTest::filter_rows()
     auto *reset = session.button("resetFilters");
     QVERIFY(query && theme && source && author && type && results && detail && meta && meaning && reset);
     QCOMPARE(results->count(), 6);
+    QVERIFY(reset->isHidden());
+    QCOMPARE(results->item(5)->text(), "春雨");
     query->setText("雨");
+    QVERIFY(!reset->isHidden());
     theme->setText("春");
     source->setText("书");
     author->setText("李");
@@ -452,7 +455,12 @@ void UiTest::filter_rows()
     QVERIFY(!meta->text().contains("李"));
     QVERIFY(!meaning->text().contains("义"));
     reset->click();
+    QVERIFY(reset->isHidden());
     QCOMPARE(results->count(), 6);
+    theme->setText("秋");
+    QVERIFY(!reset->isHidden());
+    reset->click();
+    QVERIFY(reset->isHidden());
     QVERIFY(query->text().isEmpty() && theme->text().isEmpty() && source->text().isEmpty() &&
             author->text().isEmpty());
     QCOMPARE(type->currentText(), "全部类型");

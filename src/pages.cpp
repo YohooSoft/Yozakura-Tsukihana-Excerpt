@@ -6,13 +6,11 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
-#include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QStyledItemDelegate>
+#include <algorithm>
 #include <QShortcut>
-#include <QToolButton>
+#include <QTextDocument>
 #include <limits>
 
 using namespace tsukihana::windows;
@@ -50,18 +48,17 @@ QPushButton *button(const QString &text, const QString &name, bool primary = fal
     return b;
 }
 
-// The drawing stays below the text, including when the excerpt wraps.
-class Paper : public QWidget {
+class EntryView : public QWidget {
 public:
-    explicit Paper(const QString &prefix)
+    explicit EntryView(const QString &prefix)
     {
         auto *box = new QVBoxLayout(this);
         const auto m = Tahoe::layoutMetrics(*this);
-        box->setContentsMargins(m.pageInset, m.pageInset, m.pageInset, 86);
+        box->setContentsMargins(0, m.controlGap, 0, 0);
         box->setSpacing(m.groupGap);
-        text = named(label({}, 19, true), prefix + "Text");
-        meta = named(label({}, 11), prefix + "Meta");
-        meaning = named(label({}, 12), prefix + "Meaning");
+        text = named(label({}, 15, true), prefix + "Text");
+        meta = named(label({}), prefix + "Meta");
+        meaning = named(label({}, 11), prefix + "Meaning");
         for (auto *part : {text, meta, meaning}) {
             part->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
             box->addWidget(part);
@@ -86,80 +83,8 @@ public:
         setVisible(e != nullptr);
     }
 
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        QPainterPath page;
-        page.addRoundedRect(rect(), 18, 18);
-        const bool dark = palette().color(QPalette::Window).lightness() < 128;
-        p.fillPath(page, dark ? QColor("#223536") : QColor("#edf5ef"));
-        p.setClipPath(page);
-        p.setPen(Qt::NoPen);
-        p.setBrush(dark ? QColor("#cf8968") : QColor("#e7a482"));
-        p.drawEllipse(QPointF(width() * .71, height() - 57), 16, 16);
-        p.translate(0, height());
-        p.scale(width() / 400., 1.);
-        for (int layer = 0; layer < 3; ++layer) {
-            QPainterPath ridge;
-            ridge.moveTo(0, 0);
-            const int y = -38 + layer * 12;
-            ridge.lineTo(0, y);
-            ridge.cubicTo(60, y - 58 + layer * 23, 110, y + 38, 210, y);
-            ridge.cubicTo(280, y - 29 + layer * 20, 330, y - 10, 400, y - 40);
-            ridge.lineTo(400, 0);
-            p.fillPath(ridge, dark ? QColor(112, 181, 168, 40) : QColor(45, 118, 106, 38));
-        }
-    }
 private:
     QLabel *text, *meta, *meaning;
-};
-
-class ResultRow final : public QStyledItemDelegate {
-public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-    void paint(QPainter *p, const QStyleOptionViewItem &opt, const QModelIndex &index) const override
-    {
-        p->save();
-        const bool selected = opt.state & QStyle::State_Selected;
-        const auto box = opt.rect.adjusted(1, 1, -1, -1);
-        p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(Qt::NoPen);
-        const bool dark = opt.palette.window().color().lightness() < 128;
-        const auto accent = dark ? QColor("#87d2bb") : QColor("#1b675c");
-        if (selected || (opt.state & QStyle::State_MouseOver)) {
-            auto tint = accent;
-            tint.setAlpha(selected ? 40 : 18);
-            p->setBrush(tint);
-            p->drawRoundedRect(box, 10, 10);
-        }
-        auto area = box.adjusted(12, 5, -12, -5);
-        area.setHeight(area.height() / 2);
-        const auto lines = index.data().toString().split('\n');
-        QFont font = opt.font;
-        font.setPointSizeF(qMax(10., font.pointSizeF()));
-        font.setWeight(QFont::DemiBold);
-        p->setFont(font);
-        p->setPen(selected ? accent : opt.palette.text().color());
-        p->drawText(area, Qt::AlignVCenter | Qt::AlignLeft,
-                    p->fontMetrics().elidedText(lines.first(), Qt::ElideRight, area.width()));
-        font.setWeight(QFont::Normal);
-        font.setPointSizeF(font.pointSizeF() - 1);
-        p->setFont(font);
-        auto secondary = opt.palette.text().color();
-        secondary.setAlpha(180);
-        p->setPen(secondary);
-        area.translate(0, area.height());
-        p->drawText(area, Qt::AlignVCenter | Qt::AlignLeft,
-                    p->fontMetrics().elidedText(lines.value(1), Qt::ElideRight, area.width()));
-        if (opt.state & QStyle::State_HasFocus) {
-            p->setBrush(Qt::NoBrush);
-            p->setPen(accent);
-            p->drawRoundedRect(box, 10, 10);
-        }
-        p->restore();
-    }
 };
 
 class Pages : public QObject {
@@ -201,7 +126,7 @@ private:
         scroll->viewport()->setAutoFillBackground(false);
         body->setAutoFillBackground(false);
         window.addPage(id, title, scroll, toolIcon(icon, window));
-        layout->addWidget(label(title, 20, true));
+        if (id != "library") layout->addWidget(label(title, 15, true));
         return layout;
     }
 
@@ -217,10 +142,8 @@ private:
         query->setAccessibleName("搜索正文");
         query->setMinimumWidth(80);
         bar->addWidget(query, 1);
-        bar->addWidget(open);
-        bar->addWidget(out);
         layout->addLayout(bar);
-        auto *toggle = new Disclosure("筛选条件");
+        auto *toggle = new Disclosure("筛选");
         auto *filters = new SettingsGroup;
         for (const auto &item : QList<QPair<QString,QString>>{
                  {"filterTheme","主题"}, {"filterSource","出处"}, {"filterAuthor","作者"},
@@ -237,14 +160,11 @@ private:
         filterType->addItems(types);
         filters->add("类型", filterType);
         toggle->setContent(filters);
-        auto *line = new QHBoxLayout;
         count = label({});
         count->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        auto *reset = button("重置", "resetFilters");
-        line->addWidget(toggle);
-        line->addWidget(reset);
-        line->addWidget(count, 1);
-        layout->addLayout(line);
+        reset = button("重置", "resetFilters");
+        bar->addWidget(toggle);
+        bar->addWidget(reset);
         layout->addWidget(filters);
         fileStatus = named(label({}), "fileStatus");
         fileStatus->hide();
@@ -255,14 +175,21 @@ private:
         results->setTextElideMode(Qt::ElideRight);
         results->setFrameShape(QFrame::NoFrame);
         results->setMinimumHeight(145);
-        results->setSpacing(3);
-        results->setItemDelegate(new ResultRow(results));
-        detail = new Paper("detail");
+        results->setUniformItemSizes(true);
+        results->setSpacing(1);
+        results->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        auto palette = results->palette();
+        palette.setColor(QPalette::Highlight, palette.color(QPalette::AlternateBase));
+        palette.setColor(QPalette::HighlightedText, palette.color(QPalette::Text));
+        results->setPalette(palette);
+        detail = new EntryView("detail");
         auto *split = new QBoxLayout(QBoxLayout::LeftToRight);
+        split->setSpacing(Tahoe::layoutMetrics(window).pageInset);
         split->addWidget(results, 2);
         split->addWidget(detail, 3);
         layout->addLayout(split, 1);
         auto resize = [split](bool compact) {
+            split->setStretch(0, compact ? 3 : 2);
             split->setDirection(compact ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
         };
         resize(window.isCompact());
@@ -271,10 +198,11 @@ private:
         empty = label({}, 14);
         empty->setAlignment(Qt::AlignCenter);
         layout->addWidget(empty, 1);
-        auto *add = button("添加摘录", "firstEntry", true);
-        layout->addWidget(add, 0, Qt::AlignCenter);
-        emptyAction = add;
-        connect(add, &QPushButton::clicked, this, [this] { window.setCurrentPage("capture"); });
+        auto *footer = new QHBoxLayout;
+        footer->addWidget(open);
+        footer->addWidget(out);
+        footer->addWidget(count, 1);
+        layout->addLayout(footer);
         connect(query, &QLineEdit::textChanged, this, [this] { search(); });
         connect(filterType, &QComboBox::currentIndexChanged, this, [this] { search(); });
         connect(reset, &QPushButton::clicked, this, [this] {
@@ -338,16 +266,18 @@ private:
                                   filterType->currentText() : QString(), criteria[3]->text()});
         for (int index : matches) {
             const auto &e = library.entries().at(index);
-            auto *item = new QListWidgetItem(e.text + "\n" + (e.author.isEmpty() ? e.type : e.author)
-                                             + (e.theme.isEmpty() ? "" : "  ·  " + e.theme), results);
-            item->setSizeHint({0, results->fontMetrics().height() * 2 + 30});
+            auto *item = new QListWidgetItem(e.text, results);
+            item->setToolTip(Qt::convertFromPlainText(e.text));
+            item->setSizeHint({0, results->fontMetrics().height() + 18});
         }
+        reset->setVisible(!query->text().isEmpty() || filterType->currentIndex() != 0 ||
+                          std::any_of(criteria.cbegin(), criteria.cend(),
+                                      [](auto *edit) { return !edit->text().isEmpty(); }));
         count->setText(QString("%1 条").arg(matches.size()));
-        empty->setText(library.entries().isEmpty() ? "还没有摘录。写下第一条，或导入已有的摘录文件。" :
+        empty->setText(library.entries().isEmpty() ? "还没有摘录。点击铅笔添加，或导入文件。" :
                                                    "没有找到符合条件的摘录");
         results->setVisible(!matches.isEmpty());
         empty->setVisible(matches.isEmpty());
-        emptyAction->setVisible(library.entries().isEmpty());
         if (matches.isEmpty()) detail->showEntry(nullptr);
         else results->setCurrentRow(0);
     }
@@ -438,11 +368,11 @@ private:
     {
         auto *layout = page("review", "随机复习", ToolIcon::Play);
         reviewCount = named(label({}, 13), "reviewCount");
-        reviewPaper = new Paper("review");
-        reviewPaper->showEntry(nullptr);
+        reviewEntryView = new EntryView("review");
+        reviewEntryView->showEntry(nullptr);
         next = button("开始复习", "reviewNext", true);
         layout->addWidget(reviewCount);
-        layout->addWidget(reviewPaper, 1);
+        layout->addWidget(reviewEntryView, 1);
         layout->addWidget(next, 0, Qt::AlignCenter);
         layout->addStretch();
         connect(next, &QPushButton::clicked, this, [this] {
@@ -453,13 +383,13 @@ private:
                 ++position;
             }
             if (position >= round.size()) {
-                reviewPaper->showEntry(nullptr);
+                reviewEntryView->showEntry(nullptr);
                 reviewCount->setText("复习完成");
                 next->setText("再来一轮");
                 round.clear();
                 return;
             }
-            reviewPaper->showEntry(&library.entries().at(round.at(position)));
+            reviewEntryView->showEntry(&library.entries().at(round.at(position)));
             reviewCount->setText(QString("%1 / %2").arg(position + 1).arg(round.size()));
             next->setText(position + 1 == round.size() ? "完成复习" : "下一条");
         });
@@ -468,7 +398,7 @@ private:
     void makeProgress()
     {
         auto *layout = page("progress", "我的进步", ToolIcon::Grid);
-        summary = named(label({}, 16, true), "progressSummary");
+        summary = named(label({}, 13), "progressSummary");
         layout->addWidget(summary);
         auto *stats = new SettingsGroup;
         growth = named(label({}), "growth");
@@ -481,7 +411,6 @@ private:
         stats->add("启动时", baseline);
         stats->add("增长率", growth);
         layout->addWidget(stats);
-        layout->addWidget(label("以本次打开摘录库时的条数为基数。录入和导入的新摘录都会计入，重复记录不计。"));
         layout->addStretch();
     }
 
@@ -508,12 +437,12 @@ private:
     QListWidget *results;
     QList<int> matches, round;
     int position = 0;
-    Paper *detail, *reviewPaper;
+    EntryView *detail, *reviewEntryView;
     DataBinding *draft;
     QVariantMap initial;
     QMap<QString, QLineEdit *> fields;
     QAction *saveAction;
-    QPushButton *emptyAction, *next;
+    QPushButton *reset, *next;
     QLabel *count, *status, *empty, *fileStatus, *reviewCount, *summary, *growth, *baseline;
 };
 } // namespace
