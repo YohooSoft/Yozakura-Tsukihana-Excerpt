@@ -1,0 +1,2 @@
+## about source and author
+If you don't input those things, the program will automatically input the source and author, but if you don't let the program do this step, you can press space-bar to stop it.

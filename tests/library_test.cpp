@@ -1,0 +1,330 @@
+#include "library.h"
+
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QtTest>
+#include <filesystem>
+
+using tsukihana::windows::Files;
+
+namespace {
+const Entry first{"乙", {}, {}, {}, "词语", {}};
+const Entry second{"丙", {}, {}, {}, "词语", {}};
+const QByteArray firstLine("乙||||词语|\n");
+const QByteArray nextLine("丙||||词语|\n");
+
+QByteArray readFile(const QString &path)
+{
+    QByteArray data;
+    QString error;
+    if (!Files::readBytes(path, data, &error)) QTest::qFail(qPrintable(error), __FILE__, __LINE__);
+    return data;
+}
+} // namespace
+
+class LibraryTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void damaged();
+    void capture_rows();
+    void filter_rows();
+    void migrate();
+    void safe_io();
+    void progress();
+    void random_round();
+};
+
+void LibraryTest::damaged()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("broken.cau");
+    const auto source = dir.filePath("valid.cau");
+    QVERIFY(Files::writeBytes({source}, nextLine));
+    for (const auto &tail : {QByteArray("残缺|行"), QByteArray("\xe4\xb8"), QByteArray("\n"),
+                             QByteArray("甲||||句子|\r")}) {
+        const auto damaged = firstLine + tail;
+        QVERIFY(Files::writeBytes({path, true}, damaged));
+        Library lib(path);
+        QVERIFY(!lib.load().isEmpty());
+        QVERIFY(!lib.add(first).isEmpty());
+        int count = 10;
+        QVERIFY(!lib.importFile(source, {}, count).isEmpty());
+        QCOMPARE(count, 0);
+        QVERIFY(lib.entries().isEmpty());
+        QCOMPARE(readFile(path), damaged);
+    }
+}
+
+void LibraryTest::capture_rows()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("new/zhailu.cau");
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    Entry row{"甲 乙", "春", "书", "李", "知识笔记", "义"};
+    for (const auto &invalid : QList<Entry>{
+             {" \t　", {}, {}, {}, "句子", {}},
+             {"甲", "|", {}, {}, "词语", {}},
+             {"甲", {}, "书\r", {}, "词语", {}},
+             {"甲", {}, {}, "李\n", "词语", {}},
+             {"甲", {}, {}, {}, "其他", {}},
+             {"甲", {}, {}, {}, "句子", "|"}}) {
+        QVERIFY(!lib.add(invalid).isEmpty());
+        QVERIFY(lib.entries().isEmpty());
+        QVERIFY(!QFileInfo::exists(path));
+    }
+    QVERIFY(lib.add(row).isEmpty());
+    QVERIFY(lib.add(row).contains("重复"));
+    QCOMPARE(lib.entries().size(), 1);
+    row.author = "王";
+    QVERIFY(lib.add(row).isEmpty());
+
+    Library again(path);
+    QVERIFY(again.load().isEmpty());
+    QCOMPARE(again.entries().size(), 2);
+    QCOMPARE(again.entries()[0].text, "甲 乙");
+    QCOMPARE(again.entries()[0].author, "李");
+    QCOMPARE(again.entries()[1].author, "王");
+    QCOMPARE(readFile(path), QByteArray("甲 乙|春|书|李|知识笔记|义\n甲 乙|春|书|王|知识笔记|义\n"));
+}
+
+void LibraryTest::filter_rows()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Library lib(dir.filePath("db.cau"));
+    QVERIFY(lib.load().isEmpty());
+    const Entry target{"春雨", "春", "书", "李", "词语", "义"};
+    for (const auto &row : QList<Entry>{
+             {"夏", "春", "书", "李", "词语", "义"},
+             {"春雨", "春天", "书", "李", "词语", "义"},
+             {"春雨", "春", "书二", "李", "词语", "义"},
+             {"春雨", "春", "书", "李二", "词语", "义"},
+             {"春雨", "春", "书", "李", "句子", "义"}, target})
+        QVERIFY(lib.add(row).isEmpty());
+    Entry filter{"雨", "春", "书", "李", "词语", {}};
+    QCOMPARE(lib.search(filter), QList<int>{5});
+    QCOMPARE(lib.entries()[5].meaning, target.meaning);
+    filter.meaning = "别义";
+    QVERIFY(lib.search(filter).isEmpty());
+    filter.meaning.clear();
+    filter.text = "雪";
+    QVERIFY(lib.search(filter).isEmpty());
+    QCOMPARE(lib.search({}), QList<int>({0, 1, 2, 3, 4, 5}));
+}
+
+void LibraryTest::migrate()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Library lib(dir.filePath("db.cau"));
+    QVERIFY(lib.load().isEmpty());
+    QVERIFY(lib.add(first).isEmpty());
+    const auto source = dir.filePath("旧摘录.file");
+    const QByteArray ten("𠮷二三四五六七八九十");
+    const QByteArray shortRow = ten + "|春||李";
+    const QByteArray longRow = ten + "一|||";
+    const QByteArray bytes = "\xef\xbb\xbf" + shortRow + "\r\n" + longRow + "\n" + shortRow;
+    QVERIFY(Files::writeBytes({source}, bytes));
+    int count = -1;
+    QVERIFY(lib.importFile(source, {}, count).isEmpty());
+    QCOMPARE(count, 2);
+    QCOMPARE(lib.entries()[1].type, "词语");
+    QCOMPARE(lib.entries()[2].type, "句子");
+    QVERIFY(lib.entries()[2].meaning.isEmpty());
+    QVERIFY(lib.importFile(source, "词语", count).isEmpty());
+    QCOMPARE(count, 0);
+    QVERIFY(lib.importFile(source, "句子", count).isEmpty());
+    QCOMPARE(count, 1);
+    QCOMPARE(readFile(source), bytes);
+
+    const auto six = dir.filePath("new.cau");
+    const auto extra = ten + "|秋||李|词语| 义 ";
+    QVERIFY(Files::writeBytes({six}, extra));
+    QVERIFY(lib.importFile(six, {}, count).isEmpty());
+    QCOMPARE(count, 1);
+    QCOMPARE(readFile(six), extra);
+    const auto out = dir.filePath("out.cau");
+    QVERIFY(lib.exportFile({out}).isEmpty());
+    const auto expected = firstLine + shortRow + "|词语|\n" + longRow + "|句子|\n"
+        + shortRow + "|句子|\n" + extra + "\n";
+    QCOMPARE(readFile(out), expected);
+    Library roundTrip(dir.filePath("round.cau"));
+    QVERIFY(roundTrip.load().isEmpty());
+    QVERIFY(roundTrip.importFile(out, {}, count).isEmpty());
+    QCOMPARE(count, 5);
+    QCOMPARE(readFile(dir.filePath("round.cau")), expected);
+
+    // Duplicate-only imports must not normalize a pre-existing file's line endings.
+    const auto existing = dir.filePath("existing.cau");
+    const auto original = QByteArray("乙||||词语|\r\n丙||||词语|");
+    QVERIFY(Files::writeBytes({existing}, original));
+    Library unchanged(existing);
+    QVERIFY(unchanged.load().isEmpty());
+    QVERIFY(Files::writeBytes({six, true}, firstLine + nextLine));
+    QVERIFY(unchanged.importFile(six, {}, count).isEmpty());
+    QCOMPARE(count, 0);
+    QCOMPARE(readFile(existing), original);
+
+    const QByteArray repeated = firstLine + firstLine + nextLine;
+    QVERIFY(Files::writeBytes({existing, true}, repeated));
+    QVERIFY(unchanged.load().isEmpty());
+    QCOMPARE(unchanged.initialCount(), 2);
+    QCOMPARE(unchanged.entries().size(), 2);
+    QCOMPARE(unchanged.review().size(), 2);
+    QCOMPARE(unchanged.entries()[1].text, second.text);
+    QCOMPARE(readFile(existing), repeated);
+}
+
+void LibraryTest::safe_io()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    const auto source = dir.filePath("input.cau");
+    int count = 5;
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    QVERIFY(!lib.exportFile({dir.filePath("./db.cau"), true}).isEmpty());
+    QVERIFY(!QFileInfo::exists(path));
+    QVERIFY(Files::writeBytes({source}, nextLine));
+    // A file appears after startup. Both first-save attempts must be create-only.
+    QVERIFY(Files::writeBytes({path}, "foreign"));
+    QVERIFY(!lib.add(first).isEmpty());
+    QVERIFY(!lib.importFile(source, {}, count).isEmpty());
+    QCOMPARE(count, 0);
+    QVERIFY(lib.entries().isEmpty());
+    QCOMPARE(readFile(path), QByteArray("foreign"));
+    QVERIFY(QFile::remove(path));
+    QVERIFY(lib.add(first).isEmpty());
+
+    for (const auto &bad : {QByteArray("甲|缺列"), QByteArray("甲||||非法|"),
+                            QByteArray("甲||||句子|\xff"), QByteArray("甲||||句子|\xe5"),
+                            QByteArray("甲||\r||句子|"), QByteArray("  ||||句子|")}) {
+        QVERIFY(Files::writeBytes({source, true}, nextLine + bad));
+        count = -1;
+        QVERIFY(!lib.importFile(source, {}, count).isEmpty());
+        QCOMPARE(count, 0);
+        QCOMPARE(lib.entries().size(), 1);
+        QCOMPARE(lib.initialCount(), 0);
+        QCOMPARE(readFile(path), firstLine);
+    }
+    count = -1;
+    QVERIFY(lib.importFile({}, {}, count).isEmpty());
+    QCOMPARE(count, 0);
+    QVERIFY(lib.exportFile({}).isEmpty());
+    QVERIFY(!lib.importFile(path, {}, count).isEmpty());
+    QVERIFY(!lib.exportFile({dir.filePath("./db.cau"), true}).isEmpty());
+    const auto alias = dir.filePath("alias.cau");
+    std::error_code error;
+    std::filesystem::create_hard_link(QFileInfo(path).filesystemFilePath(),
+                                      QFileInfo(alias).filesystemFilePath(), error);
+    if (!error) {
+        QVERIFY(!lib.importFile(alias, {}, count).isEmpty());
+        QVERIFY(!lib.exportFile({alias, true}).isEmpty());
+    }
+    QVERIFY(Files::writeBytes({source, true}, nextLine));
+    QVERIFY(!lib.exportFile({source}).isEmpty());
+    QCOMPARE(readFile(source), nextLine);
+
+#ifdef Q_OS_UNIX
+    // Keep contents readable and unchanged but prevent staging a replacement.
+    for (bool importing : {false, true}) {
+        QTemporaryDir folder;
+        const QString destination = folder.filePath("store.cau");
+        QVERIFY(Files::writeBytes({destination}, firstLine));
+        Library store(destination);
+        QVERIFY(store.load().isEmpty());
+        const auto permissions = QFile::permissions(folder.path());
+        auto restore = qScopeGuard([&] { QFile::setPermissions(folder.path(), permissions); });
+        QVERIFY(QFile::setPermissions(folder.path(), QFile::ReadOwner | QFile::ExeOwner));
+        if (QFileInfo(folder.path()).isWritable()) {
+            // A privileged test process may ignore mode bits. A symlink to
+            // identical bytes passes the snapshot check but not SDK publish.
+            QVERIFY(QFile::setPermissions(folder.path(), permissions));
+            QVERIFY(QFile::rename(destination, destination + ".saved"));
+            QVERIFY(QFile::link(destination + ".saved", destination));
+        }
+        count = 0;
+        auto write = [&] { return importing ? store.importFile(source, {}, count) : store.add(second); };
+        QVERIFY(!write().isEmpty());
+        QCOMPARE(count, 0);
+        QCOMPARE(store.entries().size(), 1);
+        QCOMPARE(store.initialCount(), 1);
+        QCOMPARE(readFile(destination), firstLine);
+        QVERIFY(QFile::setPermissions(folder.path(), permissions));
+        if (QFileInfo(destination).isSymLink()) {
+            QVERIFY(QFile::remove(destination));
+            QVERIFY(QFile::rename(destination + ".saved", destination));
+        }
+        QVERIFY(write().isEmpty());
+        QCOMPARE(store.entries().size(), 2);
+        QCOMPARE(store.initialCount(), 1);
+        QCOMPARE(readFile(destination), firstLine + nextLine);
+    }
+#endif
+
+    // A concurrent edit remains intact and neither operation publishes a partial result.
+    QVERIFY(Files::writeBytes({path, true}, firstLine + nextLine));
+    QVERIFY(!lib.importFile(source, {}, count).isEmpty());
+    QCOMPARE(count, 0);
+    QVERIFY(!lib.add(second).isEmpty());
+    QCOMPARE(lib.entries().size(), 1);
+    QCOMPARE(readFile(path), firstLine + nextLine);
+    QVERIFY(Files::writeBytes({path, true}, firstLine));
+    QVERIFY(lib.importFile(source, {}, count).isEmpty());
+    QCOMPARE(count, 1);
+    QCOMPARE(lib.entries().size(), 2);
+    QCOMPARE(readFile(path), firstLine + nextLine);
+    QVERIFY(lib.exportFile({source, true}).isEmpty());
+    QCOMPARE(readFile(source), firstLine + nextLine);
+}
+
+void LibraryTest::progress()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("db.cau");
+    Library lib(path);
+    QVERIFY(lib.load().isEmpty());
+    QVERIFY(lib.add(first).isEmpty());
+    QCOMPARE(lib.initialCount(), 0);
+    QCOMPARE(lib.entries().size(), 1);
+    Library again(path);
+    QVERIFY(again.load().isEmpty());
+    const auto source = dir.filePath("source.cau");
+    QVERIFY(Files::writeBytes({source}, firstLine + nextLine));
+    int count = -1;
+    QVERIFY(again.importFile(source, {}, count).isEmpty());
+    QCOMPARE(count, 1);
+    QCOMPARE(again.search({}).size(), 2);
+    QCOMPARE(again.review().size(), 2);
+    QCOMPARE(again.initialCount(), 1);
+    QCOMPARE(again.entries().size() - again.initialCount(), 1);
+}
+
+void LibraryTest::random_round()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Library lib(dir.filePath("db.cau"));
+    QVERIFY(lib.load().isEmpty());
+    for (const int size : {0, 1, 9, 10, 11}) {
+        while (lib.entries().size() < size)
+            QVERIFY(lib.add({QString::number(lib.entries().size()), {}, {}, {}, "词语", {}}).isEmpty());
+        for (int i = 0; i < 20; ++i) {
+            const auto order = lib.review();
+            QCOMPARE(order.size(), std::min(size, 10));
+            QCOMPARE(QSet<int>(order.begin(), order.end()).size(), order.size());
+            for (int index : order) QVERIFY(index >= 0 && index < size);
+        }
+        for (int i = 0; i < size; ++i) QCOMPARE(lib.entries()[i].text, QString::number(i));
+    }
+}
+
+QTEST_GUILESS_MAIN(LibraryTest)
+#include "library_test.moc"

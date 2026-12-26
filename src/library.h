@@ -1,0 +1,33 @@
+#pragma once
+
+#include <tsukihana/windows.h>
+#include <QList>
+#include <QString>
+#include <optional>
+
+struct Entry {
+    QString text, theme, source, author, type, meaning;
+};
+
+class Library {
+public:
+    explicit Library(QString path);
+    QString load();
+    QString add(const Entry &entry);
+    QString importFile(const QString &path, const QString &shortType, int &added);
+    QString exportFile(const tsukihana::windows::FileTarget &target) const;
+    const QList<Entry> &entries() const { return rows_; }
+    QList<int> search(const Entry &filter) const;
+    QList<int> review() const;
+    int initialCount() const { return initialCount_; }
+
+private:
+    QString commit(QList<Entry> candidate);
+
+    QString path_;
+    QList<Entry> rows_;
+    // Absent means the first save must create a new file, even for an empty library.
+    std::optional<QByteArray> snapshot_;
+    int initialCount_ = 0;
+    bool ready_ = false;
+};

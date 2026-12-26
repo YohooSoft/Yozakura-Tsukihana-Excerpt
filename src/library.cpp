@@ -1,0 +1,217 @@
+#include "library.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QRandomGenerator>
+#include <QSet>
+#include <QStringDecoder>
+#include <algorithm>
+#include <filesystem>
+#include <numeric>
+#include <utility>
+
+using tsukihana::windows::Files;
+using tsukihana::windows::FileTarget;
+
+namespace {
+const QString unavailable = QStringLiteral("摘录库未成功加载，无法操作。");
+
+QString validate(const Entry &row)
+{
+    if (row.text.trimmed().isEmpty()) return "正文不能为空或只有空白。";
+    for (const QString *field : {&row.text, &row.theme, &row.source, &row.author,
+                                &row.type, &row.meaning}) {
+        if (field->contains('|') || field->contains('\r') || field->contains('\n'))
+            return "字段不能包含竖线、回车或换行。";
+        if (!field->isValidUtf16()) return "字段中有无效的 Unicode 字符。";
+    }
+    if (row.type != "句子" && row.type != "词语" && row.type != "知识笔记")
+        return "类型只能是句子、词语或知识笔记。";
+    return {};
+}
+
+// The delimiter is forbidden in every field, so the wire format is also a unique key.
+QString record(const Entry &row)
+{
+    return row.text + '|' + row.theme + '|' + row.source + '|' + row.author + '|'
+        + row.type + '|' + row.meaning;
+}
+
+QByteArray encode(const QList<Entry> &rows)
+{
+    QByteArray bytes;
+    // Protect a literal leading U+FEFF in the first entry from BOM removal.
+    if (!rows.isEmpty() && rows.first().text.startsWith(QChar::ByteOrderMark))
+        bytes.append("\xef\xbb\xbf");
+    for (const auto &row : rows) {
+        bytes.append(record(row).toUtf8());
+        bytes.append('\n');
+    }
+    return bytes;
+}
+
+QString parse(const QByteArray &bytes, bool legacy, const QString &shortType, QList<Entry> &rows)
+{
+    // Stateless decoding flags a truncated final code point as an error too.
+    QStringDecoder decoder(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    const QString text = decoder.decode(bytes);
+    if (decoder.hasError()) return "文件不是有效的 UTF-8 文本。";
+
+    QSet<QString> seen;
+    for (const auto &existing : std::as_const(rows)) seen.insert(record(existing));
+    qsizetype start = 0;
+    for (int line = 1; start < text.size(); ++line) {
+        const auto end = text.indexOf('\n', start);
+        auto value = text.mid(start, end < 0 ? -1 : end - start);
+        if (end >= 0 && value.endsWith('\r')) value.chop(1);
+        start = end < 0 ? text.size() : end + 1;
+
+        const auto fields = value.split('|', Qt::KeepEmptyParts);
+        const int columns = legacy ? 4 : 6;
+        if (fields.size() != columns)
+            return QString("第 %1 行应有 %2 列，实际有 %3 列。").arg(line).arg(columns).arg(fields.size());
+        Entry row{fields[0], fields[1], fields[2], fields[3], {}, {}};
+        if (legacy) {
+            row.type = row.text.toUcs4().size() > 10 ? QStringLiteral("句子") : shortType;
+        } else {
+            row.type = fields[4];
+            row.meaning = fields[5];
+        }
+        if (const auto error = validate(row); !error.isEmpty())
+            return QString("第 %1 行：%2").arg(line).arg(error);
+        const auto key = record(row);
+        if (!seen.contains(key)) {
+            seen.insert(key);
+            rows.append(std::move(row));
+        }
+    }
+    return {};
+}
+
+bool sameFile(const QString &left, const QString &right)
+{
+    const QFileInfo a(left), b(right);
+    // equivalent() also recognizes hard links. Check the parent separately for
+    // an as-yet absent library reached through a symlinked directory.
+    std::error_code error;
+    if (std::filesystem::equivalent(a.filesystemFilePath(), b.filesystemFilePath(), error))
+        return true;
+#ifdef Q_OS_WIN
+    const auto sensitivity = Qt::CaseInsensitive;
+#else
+    const auto sensitivity = Qt::CaseSensitive;
+#endif
+    return a.absoluteFilePath().compare(b.absoluteFilePath(), sensitivity) == 0 ||
+        (a.fileName().compare(b.fileName(), sensitivity) == 0 &&
+         std::filesystem::equivalent(a.filesystemAbsolutePath(), b.filesystemAbsolutePath(), error));
+}
+} // namespace
+
+Library::Library(QString path) : path_(std::move(path)) {}
+
+QString Library::load()
+{
+    ready_ = false;
+    QList<Entry> loaded;
+    std::optional<QByteArray> bytes;
+    const QFileInfo file(path_);
+    if (path_.isEmpty() || file.isSymLink()) return "请选择有效的摘录库文件。";
+    if (file.exists()) {
+        QString error;
+        if (!Files::readBytes(path_, bytes.emplace(), &error)) return error;
+        if (error = parse(*bytes, false, {}, loaded); !error.isEmpty()) return error;
+    }
+    rows_ = std::move(loaded);
+    snapshot_ = std::move(bytes);
+    initialCount_ = rows_.size();
+    ready_ = true;
+    return {};
+}
+
+QString Library::commit(QList<Entry> candidate)
+{
+    const auto bytes = encode(candidate);
+    QString error;
+    if (snapshot_) {
+        QByteArray current;
+        if (!Files::readBytes(path_, current, &error)) return error;
+        if (current != *snapshot_) return "摘录库已被其他程序修改，请重新打开后再保存。";
+    } else if (!QDir().mkpath(QFileInfo(path_).absolutePath())) {
+        return "无法创建摘录库所在的目录。";
+    }
+    if (!Files::writeBytes({path_, snapshot_.has_value()}, bytes, &error)) return error;
+    snapshot_ = bytes;
+    rows_ = std::move(candidate);
+    return {};
+}
+
+QString Library::add(const Entry &entry)
+{
+    if (!ready_) return unavailable;
+    if (const auto error = validate(entry); !error.isEmpty()) return error;
+    const auto key = record(entry);
+    for (const auto &row : entries())
+        if (record(row) == key) return "这条摘录已存在，请勿重复录入。";
+    auto candidate = rows_;
+    candidate.append(entry);
+    return commit(std::move(candidate));
+}
+
+QString Library::importFile(const QString &path, const QString &shortType, int &added)
+{
+    added = 0;
+    if (path.isEmpty()) return {};
+    if (!ready_) return unavailable;
+    if (sameFile(path_, path)) return "不能导入当前摘录库。";
+    const auto suffix = QFileInfo(path).suffix().toLower();
+    if (suffix != "file" && suffix != "cau") return "请选择 .file 或 .cau 文件。";
+    const QString type = shortType.isEmpty() ? QStringLiteral("词语") : shortType;
+    if (suffix == "file" && type != "词语" && type != "句子")
+        return "短文类型请选择词语或句子。";
+
+    QByteArray bytes;
+    QString error;
+    if (!Files::readBytes(path, bytes, &error)) return error;
+    auto candidate = rows_;
+    if (error = parse(bytes, suffix == "file", type, candidate); !error.isEmpty()) return error;
+    const int count = candidate.size() - rows_.size();
+    if (!count) return {};
+    if (error = commit(std::move(candidate)); !error.isEmpty()) return error;
+    added = count;
+    return {};
+}
+
+QString Library::exportFile(const FileTarget &target) const
+{
+    if (!target) return {};
+    if (!ready_) return unavailable;
+    if (sameFile(path_, target.path)) return "不能导出到当前摘录库。";
+    QString error;
+    if (!Files::writeBytes(target, encode(rows_), &error)) return error;
+    return {};
+}
+
+QList<int> Library::search(const Entry &filter) const
+{
+    QList<int> matches;
+    for (int i = 0; i < rows_.size(); ++i) {
+        const auto &row = rows_[i];
+        if (row.text.contains(filter.text) &&
+            (filter.theme.isEmpty() || row.theme == filter.theme) &&
+            (filter.source.isEmpty() || row.source == filter.source) &&
+            (filter.author.isEmpty() || row.author == filter.author) &&
+            (filter.meaning.isEmpty() || row.meaning == filter.meaning) &&
+            (filter.type.isEmpty() || row.type == filter.type))
+            matches.append(i);
+    }
+    return matches;
+}
+
+QList<int> Library::review() const
+{
+    QList<int> order(rows_.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::shuffle(order.begin(), order.end(), *QRandomGenerator::global());
+    if (order.size() > 10) order.resize(10);
+    return order;
+}

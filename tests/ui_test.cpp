@@ -1,0 +1,628 @@
+#include "pages.h"
+
+#include <QComboBox>
+#include <QFile>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPointer>
+#include <QProcess>
+#include <QPushButton>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QtTest>
+
+using tsukihana::windows::FileDialog;
+using tsukihana::windows::WorkspaceWindow;
+
+namespace {
+
+bool writeFile(const QString &path, const QByteArray &data)
+{
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.flush();
+}
+
+struct Session {
+    explicit Session(const QTemporaryDir &dir) : library(dir.filePath("zhailu.cau")) {}
+
+    Library library;
+    WorkspaceWindow window{"摘录"};
+
+    void show()
+    {
+        buildPages(window, library);
+        window.show();
+    }
+
+    QLineEdit *edit(const QString &name) { return window.findChild<QLineEdit *>(name); }
+    QLabel *label(const QString &name) { return window.findChild<QLabel *>(name); }
+    QPushButton *button(const QString &name) { return window.findChild<QPushButton *>(name); }
+};
+
+// SDK sheets run their own event loop. Bound the wait even if the expected
+// button disappears or a different dialog is shown.
+template<class Action, class Respond>
+bool answerSheets(WorkspaceWindow &window, Action action, Respond respond, int expected = 1)
+{
+    int answered = 0;
+    bool failed = false;
+    QTimer watchdog;
+    QObject::connect(&watchdog, &QTimer::timeout, &window, [&] {
+        failed = true;
+        if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            dialog->reject();
+    });
+    watchdog.start(4000);
+    QPointer<QDialog> previous;
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, &window, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog || dialog == previous) return;
+        previous = dialog;
+        if (answered < expected && dialog->parentWidget() &&
+            dialog->parentWidget()->window() == &window && respond(dialog)) {
+            ++answered;
+        } else {
+            failed = true;
+            dialog->reject();
+        }
+    });
+    poll.start(10);
+    action();
+    return !failed && answered == expected;
+}
+
+bool closeWith(WorkspaceWindow &window, const QString &choice)
+{
+    return answerSheets(window, [&] { window.close(); }, [&](QDialog *dialog) {
+        auto *button = dialog->findChild<QPushButton *>(choice);
+        if (!button || !button->isVisible()) return false;
+        button->click();
+        return true;
+    });
+}
+
+enum class ShortText { NoPrompt, Cancel, Default, Sentence };
+
+bool selectImport(WorkspaceWindow &window, QPushButton *button, const QString &path,
+                  ShortText mode = ShortText::NoPrompt)
+{
+    return answerSheets(window, [&] { button->click(); }, [&](QDialog *dialog) {
+        auto *picker = qobject_cast<FileDialog *>(dialog);
+        if (!picker) {
+            auto *choice = dialog->findChild<QComboBox *>();
+            auto *action = dialog->findChild<QPushButton *>(
+                mode == ShortText::Cancel ? "cancelImport" : "confirmImport");
+            if (!choice || !action || choice->currentText() != "词语") return false;
+            if (mode == ShortText::Sentence) choice->setCurrentText("句子");
+            action->click();
+            return true;
+        }
+        if (path.isEmpty()) {
+            picker->reject();
+            return true;
+        }
+        auto *files = picker->findChild<QListView *>("fileEntries");
+        const QFileInfo info(path);
+        if (!files || !picker->setDirectory(info.absolutePath())) return false;
+        auto *model = files->model();
+        QModelIndex item;
+        if (!QTest::qWaitFor([&] {
+            for (int i = 0; i < model->rowCount(); ++i) {
+                const auto index = model->index(i, 0);
+                if (index.data().toString() == info.fileName()) {
+                    item = index;
+                    return true;
+                }
+            }
+            return false;
+        }, 2000)) return false;
+        files->setCurrentIndex(item);
+        picker->accept();
+        return true;
+    }, mode == ShortText::NoPrompt ? 1 : 2);
+}
+
+bool selectExport(WorkspaceWindow &window, QPushButton *button, const QString &path, bool cancel)
+{
+    return answerSheets(window, [&] { button->click(); }, [&](QDialog *dialog) {
+        auto *picker = qobject_cast<FileDialog *>(dialog);
+        const QFileInfo info(path);
+        if (!picker || !picker->setDirectory(info.absolutePath())) return false;
+        picker->setFileName(info.fileName());
+        auto *action = picker->findChild<QPushButton *>(cancel ? "dialogCancel" : "dialogAccept");
+        if (!action || !action->isEnabled()) return false;
+        action->click();
+        return true;
+    });
+}
+
+} // namespace
+
+class UiTest : public QObject {
+    Q_OBJECT
+private slots:
+    void launch();
+    void guard();
+    void capture_rows();
+    void filter_rows();
+    void exchange();
+    void progress();
+    void random_round_data();
+    void random_round();
+};
+
+void UiTest::launch()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    auto &window = session.window;
+    auto *sidebar = window.findChild<QListWidget *>("tsukihanaSidebar");
+    auto *results = window.findChild<QListWidget *>("results");
+    QVERIFY(sidebar && results);
+    QCOMPARE(results->count(), 0);
+    const QStringList ids{"library", "capture", "review", "progress"};
+    QCOMPARE(window.pageIds(), ids);
+    QCOMPARE(sidebar->count(), ids.size());
+    for (bool compact : {false, true}) {
+        window.resize(compact ? QSize(480, 500) : QSize(1130, 760));
+        QTRY_COMPARE(window.isCompact(), compact);
+        for (int row = 0; row < ids.size(); ++row) {
+            if (!window.sidebarAction()->isChecked()) window.sidebarAction()->trigger();
+            QTRY_VERIFY(sidebar->isVisible());
+            const auto point = sidebar->visualItemRect(sidebar->item(row)).center();
+            QVERIFY(sidebar->viewport()->rect().contains(point));
+            QTest::mouseClick(sidebar->viewport(), Qt::LeftButton, {}, point);
+            QTRY_COMPARE(window.currentPageId(), ids.at(row));
+            QVERIFY(window.page(ids.at(row))->isVisible());
+        }
+    }
+    QVERIFY(window.close());
+
+    const QString legacy = dir.filePath("zhailu.cau");
+    const QByteArray original("旧库|春|书|李|句子|义\r\n");
+    QVERIFY(writeFile(legacy, original));
+    auto env = QProcessEnvironment::systemEnvironment();
+    for (const QString key : {"HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
+                              "XDG_RUNTIME_DIR", "XDG_STATE_HOME"}) {
+        const auto subdir = dir.filePath(key);
+        QVERIFY(QDir().mkdir(subdir));
+        QVERIFY(QFile::setPermissions(subdir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        env.insert(key, subdir);
+    }
+    env.insert("QT_QPA_PLATFORM", "offscreen");
+    env.insert("QT_LOGGING_RULES", "excerpt.startup.debug=true");
+    env.insert("QT_MESSAGE_PATTERN", "%{message}");
+    env.insert("PATH", dir.path());
+    QProcess first, second;
+    const auto cleanup = qScopeGuard([&] {
+        for (auto *process : {&second, &first}) {
+            if (process->state() == QProcess::NotRunning) continue;
+            process->kill();
+            process->waitForFinished(3000);
+        }
+    });
+    for (auto *process : {&first, &second}) {
+        process->setProgram(QCoreApplication::applicationDirPath() + "/Excerpt");
+        process->setProcessEnvironment(env);
+        process->setWorkingDirectory(dir.path());
+        process->setProcessChannelMode(QProcess::MergedChannels);
+    }
+    first.start();
+    QVERIFY2(first.waitForStarted(), qPrintable(first.errorString()));
+    QByteArray output;
+    QVERIFY2(QTest::qWaitFor([&] {
+        output += first.readAll();
+        return output.contains("excerpt-ready") || first.state() == QProcess::NotRunning;
+    }, 8000), output.constData());
+    QVERIFY2(output.contains("excerpt-ready 0"), output.constData());
+#ifdef Q_OS_LINUX
+    const auto db = env.value("XDG_DATA_HOME") + "/org.yohoosoft/org.yohoosoft.Excerpt/zhailu.cau";
+    QVERIFY(QFileInfo(db).absoluteDir().exists());
+    QVERIFY(!QFileInfo::exists(db));
+#endif
+    second.start();
+    QVERIFY2(second.waitForFinished(5000), qPrintable(second.errorString()));
+    QCOMPARE(second.exitStatus(), QProcess::NormalExit);
+    QCOMPARE(second.exitCode(), 0);
+    QVERIFY(!second.readAll().contains("excerpt-ready"));
+    QCoreApplication::processEvents();
+    QCOMPARE(first.state(), QProcess::Running);
+    QFile file(legacy);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), original);
+#ifdef Q_OS_LINUX
+    first.kill();
+    QVERIFY(first.waitForFinished(3000));
+    const QByteArray stored = original + original + "旧库|春|书|李|句子|另一义\n";
+    QVERIFY(writeFile(db, stored));
+    for (const QString &target : {db, dir.filePath("existing.png")}) {
+        if (target != db) QVERIFY(writeFile(target, stored));
+        second.setArguments({"--preview", target});
+        second.start();
+        QVERIFY(second.waitForFinished(5000));
+        QCOMPARE(second.exitStatus(), QProcess::NormalExit);
+        QVERIFY(second.exitCode() != 0);
+        QFile check(target);
+        QVERIFY(check.open(QIODevice::ReadOnly));
+        QCOMPARE(check.readAll(), stored);
+    }
+    first.start();
+    QVERIFY(first.waitForStarted());
+    output.clear();
+    QVERIFY2(QTest::qWaitFor([&] {
+        output += first.readAll();
+        return output.contains("excerpt-ready 2");
+    }, 8000), output.constData());
+    first.kill();
+    QVERIFY(first.waitForFinished(3000));
+    const QByteArray damaged("甲|缺列");
+    QVERIFY(writeFile(db, damaged));
+    first.start();
+    QVERIFY(first.waitForFinished(5000));
+    QCOMPARE(first.exitStatus(), QProcess::NormalExit);
+    QVERIFY(first.exitCode() != 0);
+    output = first.readAll();
+    QVERIFY(output.contains("无法读取摘录库"));
+    QVERIFY(!output.contains("excerpt-ready"));
+    QFile broken(db);
+    QVERIFY(broken.open(QIODevice::ReadOnly));
+    QCOMPARE(broken.readAll(), damaged);
+#endif
+}
+
+void UiTest::guard()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    auto &window = session.window;
+    QVERIFY(window.setCurrentPage("capture"));
+    auto *text = session.edit("text");
+    auto *theme = session.edit("theme");
+    auto *save = session.button("save");
+    auto *status = session.label("captureStatus");
+    QVERIFY(text && theme && save && status);
+    text->setText("   ");
+    save->click();
+    QVERIFY(session.library.entries().isEmpty());
+    QCOMPARE(text->text(), "   ");
+    text->setText("草稿");
+    for (const QString value : {"春|雨", "春\r雨", "春\n雨"}) {
+        theme->setText(value);
+        save->click();
+        QVERIFY(!status->text().isEmpty());
+        QVERIFY(session.library.entries().isEmpty());
+        QCOMPARE(theme->text(), value);
+    }
+    theme->setText("春");
+    QVERIFY(window.setCurrentPage("library"));
+    QVERIFY(closeWith(window, "dialogCancel"));
+    QVERIFY(window.isVisible());
+    QCOMPARE(text->text(), "草稿");
+    QCOMPARE(theme->text(), "春");
+    QVERIFY(session.library.entries().isEmpty());
+
+    // Introduce a conflicting destination after load. This fails even as root.
+    const auto path = dir.filePath("zhailu.cau");
+    QVERIFY(QDir().mkdir(path));
+    QVERIFY(closeWith(window, "dialogAccept"));
+    QVERIFY(window.isVisible());
+    QVERIFY(!status->text().isEmpty());
+    QCOMPARE(text->text(), "草稿");
+    QCOMPARE(theme->text(), "春");
+    QVERIFY(session.library.entries().isEmpty());
+    QVERIFY(QDir().rmdir(path));
+    QVERIFY(closeWith(window, "dialogAccept"));
+    QVERIFY(!window.isVisible());
+    QCOMPARE(session.library.entries().size(), 1);
+
+    Session next(dir);
+    QVERIFY(next.library.load().isEmpty());
+    QCOMPARE(next.library.entries().size(), 1);
+    QCOMPARE(next.library.entries().first().text, "草稿");
+    next.show();
+    QVERIFY(next.window.setCurrentPage("capture"));
+    QVERIFY(next.edit("text"));
+    next.edit("text")->setText("放弃此条");
+    QVERIFY(closeWith(next.window, "dialogDiscard"));
+    QVERIFY(!next.window.isVisible());
+    QCOMPARE(next.library.entries().size(), 1);
+    Library reopened(path);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries().size(), 1);
+    QCOMPARE(reopened.entries().first().text, "草稿");
+}
+
+void UiTest::capture_rows()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    QVERIFY(session.window.setCurrentPage("capture"));
+    auto *text = session.edit("text");
+    auto *theme = session.edit("theme");
+    auto *source = session.edit("source");
+    auto *author = session.edit("author");
+    auto *meaning = session.edit("meaning");
+    auto *type = session.window.findChild<QComboBox *>("type");
+    auto *save = session.button("save");
+    auto *status = session.label("captureStatus");
+    QVERIFY(text && theme && source && author && meaning && type && save && status);
+    QCOMPARE(type->currentText(), "句子");
+    source->setText("书");
+    author->setText("李");
+    const auto fill = [&] {
+        text->setText("甲 乙");
+        theme->setText("春");
+        type->setCurrentText("知识笔记");
+        meaning->setText("义");
+    };
+    fill();
+    save->click();
+    QCOMPARE(session.library.entries().size(), 1);
+    QVERIFY(text->text().isEmpty() && theme->text().isEmpty() && meaning->text().isEmpty());
+    QCOMPARE(source->text(), "书");
+    QCOMPARE(author->text(), "李");
+    fill();
+    save->click();
+    QCOMPARE(session.library.entries().size(), 1);
+    QVERIFY(status->text().contains("重复") || status->text().contains("已存在"));
+    QCOMPARE(text->text(), "甲 乙");
+    author->setText("杜");
+    save->click();
+    QCOMPARE(session.library.entries().size(), 2);
+    fill();
+    meaning->setText("另义");
+    save->click();
+    QCOMPARE(session.library.entries().size(), 3);
+    const QString longText(40000, QChar(0x7532));
+    text->setText(longText);
+    meaning->setText(longText);
+    save->click();
+    QCOMPARE(session.library.entries().size(), 4);
+    QVERIFY(session.window.close());
+    Library reopened(dir.filePath("zhailu.cau"));
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries().size(), 4);
+    QCOMPARE(reopened.entries()[3].text, longText);
+    QCOMPARE(reopened.entries()[3].meaning, longText);
+    for (int i = 0; i < 3; ++i) {
+        const auto &row = reopened.entries().at(i);
+        QCOMPARE(row.text, "甲 乙");
+        QCOMPARE(row.theme, "春");
+        QCOMPARE(row.source, "书");
+        QCOMPARE(row.author, i ? "杜" : "李");
+        QCOMPARE(row.type, "知识笔记");
+        QCOMPARE(row.meaning, i == 2 ? "另义" : "义");
+    }
+}
+
+void UiTest::filter_rows()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(writeFile(dir.filePath("zhailu.cau"),
+                      "夏|春|书|李|词语|义\n"
+                      "春雨|春天|书|李|词语|义\n"
+                      "春雨|春|书二|李|词语|义\n"
+                      "春雨|春|书|李二|词语|义\n"
+                      "春雨|春|书|李|句子|义\n"
+                      "春雨|春|书|李|词语|义\n"));
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    auto &window = session.window;
+    QVERIFY(window.setCurrentPage("library"));
+    auto *query = session.edit("query");
+    auto *theme = session.edit("filterTheme");
+    auto *source = session.edit("filterSource");
+    auto *author = session.edit("filterAuthor");
+    auto *type = window.findChild<QComboBox *>("filterType");
+    auto *results = window.findChild<QListWidget *>("results");
+    auto *detail = session.label("detailText");
+    auto *meta = session.label("detailMeta");
+    auto *meaning = session.label("detailMeaning");
+    auto *reset = session.button("resetFilters");
+    QVERIFY(query && theme && source && author && type && results && detail && meta && meaning && reset);
+    QCOMPARE(results->count(), 6);
+    query->setText("雨");
+    theme->setText("春");
+    source->setText("书");
+    author->setText("李");
+    type->setCurrentText("词语");
+    QTRY_COMPARE(results->count(), 1);
+    results->setCurrentRow(0);
+    QCOMPARE(detail->text(), "春雨");
+    for (const QString value : {"春", "书", "李", "词语"})
+        QVERIFY(meta->text().contains(value));
+    QCOMPARE(meaning->text(), "义");
+    query->setText("雪");
+    QTRY_COMPARE(results->count(), 0);
+    QVERIFY(!detail->text().contains("春雨"));
+    QVERIFY(!meta->text().contains("李"));
+    QVERIFY(!meaning->text().contains("义"));
+    reset->click();
+    QCOMPARE(results->count(), 6);
+    QVERIFY(query->text().isEmpty() && theme->text().isEmpty() && source->text().isEmpty() &&
+            author->text().isEmpty());
+    QCOMPARE(type->currentText(), "全部类型");
+    QVERIFY(session.library.add({"泉", "春", {}, {}, "词语", {}}).isEmpty());
+    QVERIFY(session.library.add({"泉", {}, {}, "春", "词语", {}}).isEmpty());
+    query->setText("泉");
+    QCOMPARE(results->count(), 2);
+    results->setCurrentRow(0);
+    QVERIFY(meta->text().contains("主题 春"));
+    results->setCurrentRow(1);
+    QVERIFY(meta->text().contains("作者 春"));
+    QVERIFY(!meta->text().contains("主题 春"));
+    QVERIFY(session.library.add({"云", {}, "书", {}, "句子", {}}).isEmpty());
+    QVERIFY(session.library.add({"云", {}, "《书》", {}, "句子", {}}).isEmpty());
+    query->setText("云");
+    QVERIFY(meta->text().contains("出处 书"));
+    results->setCurrentRow(1);
+    QVERIFY(meta->text().contains("出处 《书》"));
+}
+
+void UiTest::exchange()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto input = dir.filePath("old.file");
+    const auto output = dir.filePath("export.cau");
+    const QByteArray original("🍂二三四五六七八九十|秋|书|李\r\n"
+                              "一二三四五六七八九十甲|春|诗|杜");
+    QVERIFY(writeFile(input, original));
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    auto *open = session.button("import");
+    auto *save = session.button("export");
+    auto *status = session.label("fileStatus");
+    auto *query = session.edit("query");
+    auto *results = session.window.findChild<QListWidget *>("results");
+    QVERIFY(open && save && status && query && results);
+    QVERIFY(selectImport(session.window, open, input, ShortText::Cancel));
+    QVERIFY(session.library.entries().isEmpty());
+    QVERIFY(!QFile::exists(dir.filePath("zhailu.cau")));
+    QVERIFY(selectImport(session.window, open, input, ShortText::Default));
+    QCOMPARE(status->text(), "已导入 2 条新摘录");
+    QCOMPARE(results->count(), 2);
+    const auto &rows = session.library.entries();
+    QCOMPARE(rows.size(), 2);
+    QCOMPARE(rows.at(0).type, "词语");
+    QCOMPARE(rows.at(1).type, "句子");
+    QVERIFY(selectImport(session.window, open, input, ShortText::Sentence));
+    QCOMPARE(status->text(), "已导入 1 条新摘录");
+    QCOMPARE(rows.size(), 3);
+    QCOMPARE(rows.at(2).type, "句子");
+    QCOMPARE(rows.at(2).text, rows.at(0).text);
+    QFile source(input);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), original);
+
+    query->setText("甲");
+    QCOMPARE(results->count(), 1);
+    QVERIFY(selectExport(session.window, save, output, true));
+    QVERIFY(!QFile::exists(output));
+    QVERIFY(selectExport(session.window, save, output, false));
+    QFile file(output);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("🍂二三四五六七八九十|秋|书|李|词语|\n"
+                                        "一二三四五六七八九十甲|春|诗|杜|句子|\n"
+                                        "🍂二三四五六七八九十|秋|书|李|句子|\n"));
+    Library reopened(output);
+    QVERIFY(reopened.load().isEmpty());
+    QCOMPARE(reopened.entries().size(), 3);
+}
+
+void UiTest::progress()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    {
+        Session session(dir);
+        QVERIFY(session.library.load().isEmpty());
+        session.show();
+        QVERIFY(session.window.setCurrentPage("capture"));
+        QVERIFY(session.edit("text") && session.button("save"));
+        session.edit("text")->setText("甲");
+        session.button("save")->click();
+        QVERIFY(session.window.setCurrentPage("progress"));
+        QVERIFY(session.label("progressSummary") && session.label("growth"));
+        QCOMPARE(session.label("progressSummary")->text(), "共 1 条 · 本次新增 1 条");
+        QVERIFY(session.label("growth")->text().contains("暂无可比基数"));
+    }
+
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    QCOMPARE(session.library.initialCount(), 1);
+    session.show();
+    QVERIFY(session.window.setCurrentPage("library"));
+    auto *importButton = session.button("import");
+    auto *query = session.edit("query");
+    auto *results = session.window.findChild<QListWidget *>("results");
+    auto *review = session.button("reviewNext");
+    auto *summary = session.label("progressSummary");
+    auto *growth = session.label("growth");
+    QVERIFY(importButton && query && results && review && summary && growth);
+    const auto path = dir.filePath("batch.cau");
+    QVERIFY(writeFile(path, "乙||||句子|\n甲||||句子|\n"));
+    QVERIFY(selectImport(session.window, importButton, {}));
+    QCOMPARE(session.library.entries().size(), 1);
+    query->setText("乙");
+    QTRY_COMPARE(results->count(), 0);
+    QVERIFY(selectImport(session.window, importButton, path));
+    QCOMPARE(session.library.entries().size(), 2);
+    QCOMPARE(results->count(), 1);
+    QVERIFY(session.window.setCurrentPage("review"));
+    review->click();
+    QVERIFY(session.window.setCurrentPage("progress"));
+    QCOMPARE(session.library.initialCount(), 1);
+    QCOMPARE(summary->text(), "共 2 条 · 本次新增 1 条");
+    QVERIFY(growth->text().contains("100%"));
+}
+
+void UiTest::random_round_data()
+{
+    QTest::addColumn<int>("count");
+    for (int size : {0, 1, 9, 10, 11}) QTest::newRow(qPrintable(QString::number(size))) << size;
+}
+
+void UiTest::random_round()
+{
+    QFETCH(int, count);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QStringList original;
+    QByteArray data;
+    for (int i = 0; i < count; ++i) {
+        original.append(QString("摘录 %1").arg(i));
+        data += original.last().toUtf8() + "||||句子|\n";
+    }
+    if (count) QVERIFY(writeFile(dir.filePath("zhailu.cau"), data));
+    Session session(dir);
+    QVERIFY(session.library.load().isEmpty());
+    session.show();
+    QVERIFY(session.window.setCurrentPage("review"));
+    auto *next = session.button("reviewNext");
+    auto *counter = session.label("reviewCount");
+    auto *text = session.label("reviewText");
+    QVERIFY(next && counter && text);
+    if (!count) {
+        QCOMPARE(counter->text(), "暂无摘录");
+        QVERIFY(!next->isEnabled());
+        return;
+    }
+    const int length = qMin(10, count);
+    QCOMPARE(next->text(), "开始复习");
+    for (int round = 0; round < 3; ++round) {
+        QSet<QString> seen;
+        next->click();
+        for (int i = 1; i <= length; ++i) {
+            QCOMPARE(counter->text(), QString("%1 / %2").arg(i).arg(length));
+            QVERIFY(original.contains(text->text()));
+            QVERIFY(!seen.contains(text->text()));
+            seen.insert(text->text());
+            QCOMPARE(next->text(), i < length ? "下一条" : "完成复习");
+            next->click();
+        }
+        QCOMPARE(counter->text(), "复习完成");
+        QCOMPARE(next->text(), "再来一轮");
+        QCOMPARE(session.library.entries().size(), count);
+        for (int i = 0; i < count; ++i)
+            QCOMPARE(session.library.entries().at(i).text, original.at(i));
+    }
+}
+
+QTEST_MAIN(UiTest)
+#include "ui_test.moc"

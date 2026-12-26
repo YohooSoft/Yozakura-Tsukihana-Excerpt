@@ -1,0 +1,149 @@
+# Excerpt 桌面摘录设计
+
+用户要求「基于 https://github.com/YohooSoft/Yozakura-Tsukihana-Windows-SDK 开发」「完整改写为桌面版，替换 Python 工具」。以下是本次实现约定。对照旧稿 fe28eb3c 修订 1，窗口与命令行的录入统一至 R002，旧模块的读写和查找并入 R004、R003。保留文件互通，退出 Python 包、脚本与旧安装流程。旧稿记录的错误不作为新验收预期。
+
+## desktop R001 窗口与库
+
+CMake 构建 C++17、Qt 6 Widgets 可执行文件 Excerpt，链接 Tsukihana::Windows，CTest 使用隔离的用户目录。src/main.cpp 启动 SDK Application，WorkspaceWindow 用 addPage 承载各任务，导航与玻璃沿用 SDK 默认值。嵌套内容用 Qt 自动布局，窄窗可滚动，独立图标按钮为圆形。录入和检索各有自己的输入状态，切页保留草稿。命令共用处理函数，输入与校验由 DataBinding 同步，文件与确认弹窗属于当前窗口。
+
+```ui
+<main>
+    <section>查找与详情，导入和导出</section>
+    <section>录入正文、主题、出处、作者、类型、意思</section>
+    <section>随机复习</section>
+    <section>进步统计</section>
+</main>
+```
+
+src/library.h 的公开骨架如下。实现与同名测试待开发。QString 操作结果为空表示成功，否则提供错误。库仅在首实例持有，启动时加载一次，文件提交成功才替换已提交列表。索引均从零开始。
+
+```cpp
+#include <tsukihana/windows.h>
+#include <QList>
+#include <QString>
+struct Entry { QString text, theme, source, author, type, meaning; };
+class Library {
+public:
+    explicit Library(QString path);
+    QString load();
+    QString add(const Entry &);
+    QString importFile(const QString &path, const QString &shortType, int &added);
+    QString exportFile(const tsukihana::windows::FileTarget &target) const;
+    const QList<Entry> &entries() const;
+    QList<int> search(const Entry &filter) const;
+    QList<int> review() const;
+    int initialCount() const;
+};
+void buildPages(tsukihana::windows::WorkspaceWindow &window, Library &library);
+```
+
+```pseudocode
+以固定应用标识按 Single 模式 run，后启动者唤起首实例并退出。
+首实例仅在用户应用数据目录读写独立六列库，缺库从零开始，首次提交若目标已存在则拒绝覆盖。
+现有库按 R004 六列规则完整加载，读取或校验失败则报错并阻止写入，禁止把损坏的库当空库保存。
+以成功加载的总数固定会话基数，所有页面读取同一 Library，退出不重写。
+
+test launch:
+    when:
+        用 CMake 构建、运行 CTest 中的窗口测试，在空应用目录和带旧库的工作目录启动，第一窗口出现后再次启动。
+    then:
+        验证 Excerpt 无需 Python 可启动，只有一个工作窗口，空库零条，旧库字节不变，宽窄窗口均能到达四项任务。
+test damaged:
+    when:
+        在独立库写入残缺行，启动后尝试录入并退出。
+    then:
+        验证报告加载失败，不能提交，文件原样保留。
+```
+
+## capture R002 录入与关窗
+
+```pseudocode
+录入页按正文、主题、出处、作者、类型、意思组成 Entry，类型默认句子，可选词语和知识笔记。其他元数据可空。
+保存调用 add，按 R004 校验六列，同库内六字段完全相同则提示重复，否则走 R004 原子提交。
+成功即更新列表和统计，清空正文、主题与意思，保留出处和作者供连续录入，可直接删空，重置未保存标记。
+失败保留草稿并提示。以表单初始或上次保存后状态为基准，改动后关窗经 setCloseGuard 调用 confirmSave。
+取消留下草稿，放弃只丢弃草稿，保存走同一路径且仅成功才关闭。
+
+test capture_rows:
+    when:
+        新建正文甲 乙、春、书、李、知识笔记、义，保存后检查表单，再录入相同记录，随后仅改作者再保存，重启。
+    then:
+        验证成功后出处和作者仍在，重复提示且未追加，重启可读两行且内部空格和两位作者均保留。
+test guard:
+    when:
+        分别以空白正文、含竖线、回车或换行的字段保存，再以有效草稿切页后关窗选择取消，分别测试保存失败、保存成功与放弃。
+    then:
+        验证非法字段均被拒绝，取消与失败留窗保留输入且库不变，成功只追加一次并关窗，放弃关窗无写入。
+```
+
+## lookup R003 组合查阅
+
+```pseudocode
+查找页将条件传给 search，空条件不限，正文取子串，主题、出处、作者、类型各取相等，所有条件同时满足才返回该行索引。
+按库顺序呈现命中列表，选中时按原索引展示六字段，零命中清除旧详情。重置恢复全部，提交后按当前条件重新筛选。
+
+test filter_rows:
+    when:
+        以春雨、春、书、李、词语、义为目标，前置五行各仅把前五列之一改为夏、春天、书二、李二、句子中的对应值。查雨、春、书、李、词语。选中后改查雪，再重置。
+    then:
+        验证仅命中索引五，详情与目标六列一致，查雪为空且无旧详情，重置得六行。
+```
+
+## exchange R004 兼容与提交
+
+```pseudocode
+从 FileDialog 明确选入外部文件，取消不操作。importFile 先置 added 为零，只读解析全文件，拒绝以活动库为交换目标。
+严格解码 UTF-8，接受 LF、CRLF 及末行无换行。逐行按竖线切分，保留空列。四列 .file 为正文、主题、出处、作者，六列 .cau 为 Entry 顺序。
+四列补空意思，正文按 Unicode 码点超过十个填句子，否则用本批所选短文类型，默认词语，可改句子。六列保留原字段。
+共享检查列数、正文非全空白、字段不含竖线或回车换行，类型为 R002 三种之一。读取、编码或记录错误整批拒绝，报告原因。
+从当前列表构建候选，按六字段全等去除与现库及批内的重复，按输入顺序追加，零新增不写。录入与导入均先写完整六列 UTF-8 临时文件再原子提交。
+提交失败报错，磁盘原库和已提交内存不变。成功才发布候选并刷新界面，导入返回实际新增数。
+导出选择外部目标，拒绝活动库含等效路径。exportFile 通过 Files 按 FileTarget 覆盖决定保存全部已提交行，每行六列，以换行结束。取消或失败不改原文件与库。
+
+test migrate:
+    when:
+        已有乙。四列文件含十字、十一字和重复十字记录，末行无换行。默认导入两次，再以句子导入。另导入同文不同主题的六列记录，导出至新文件后用空库读回。
+    then:
+        验证前三批新增数依次为二、零、一，十字默认词语也可选句子，十一字恒为句子，补空意思。乙和不同主题均保留，源文件字节不变，六列往返完全一致。
+test safe_io:
+    when:
+        分别导入有效行后跟缺列、非法类型或非法编码的文件，取消选择，模拟有效导入和录入最终写入失败，重试成功。尝试导出至活动库及未授权覆盖的已有文件。
+    then:
+        验证每次失败或取消均无部分写入，内存、统计和原文件不变，导入错误新增数为零，重试仅追加预期行，两次危险导出均被拒绝。
+```
+
+## growth R005 会话进步
+
+```pseudocode
+以 entries 的实时条数减 initialCount 得净增量。基数非零时显示增量除以基数的百分比，零基数时明确无可比比例。查找和复习不改变基数。
+test progress:
+    when:
+        空库新增一条，重启后导入另一条及重复行，查找和复习后查看统计。
+    then:
+        验证首轮总数一且增一，无除零，重启基数一，导入后总数二且增一，增长百分之一百。
+```
+
+## recall R006 随机复习
+
+```pseudocode
+开始时 review 将全部有效索引随机打乱，截取至多十条。空库提示无内容，不取索引。逐条展示当前记录，下一条只沿本轮结果前进，到末尾结束，可重新开始。
+test random_round:
+    when:
+        分别以零、一、九、十、十一条不同记录开始复习并走到末尾，多次重开。
+    then:
+        验证空库不取值，各轮长度依次为零、一、九、十、十，索引合法且轮内互异，结束不越界，库顺序不变。检查实现确实执行随机打乱。
+```
+
+CTest 入口下的验收骨架，待补齐夹具、窗口操作与断言。
+
+```cpp
+void launch();
+void damaged();
+void capture_rows();
+void guard();
+void filter_rows();
+void migrate();
+void safe_io();
+void progress();
+void random_round();
+```
