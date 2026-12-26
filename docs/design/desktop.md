@@ -169,6 +169,8 @@ void random_round();
 - 本机回环以外只接受 HTTPS。密钥仅发送给模型，不随检索发送。禁止自动跟随重定向。网络错误不回显响应正文，保留输入。单响应上限 2 MiB，对话超时 120 秒，检索超时 20 秒。
 - 入口与验收见 src/assistant.cpp、src/research.cpp、tests/research_test.cpp 和 ui_test 的 assistant、assistantSafety。
 
+联调工具独立放在 tools/ai-check。官方 openai 包仅用于该工具，不进入桌面程序的构建或运行依赖。默认不发请求，显式传入 --live 才用环境变量指定的服务检查固定样例。测试使用本机模拟服务，覆盖上下文追问、标签与翻译、分类、无效地址、错误回复、重定向和日志脱敏。联调不读取应用数据，桌面端的真实请求路径仍由 tests/research_test.cpp、tests/generator_test.cpp 和界面测试覆盖。
+
 ## highlights R008 整份 PDF 的高亮原文
 
 用户明确只要高亮部分。文件选择器将 PDF 转交同目录独立进程 ExcerptPdfReader，在本机遍历物理页，识别 Highlight 注释并将 QuadPoints 转换到文字坐标系，按字形中心归属还原一条高亮的原文及换行。出处包含文件名和物理页码。批注留言、下划线、邻近未标记正文均不入选。遇到缺失范围、文字不可读的高亮时报告页码，不把残缺的多行内容当作完整摘录。

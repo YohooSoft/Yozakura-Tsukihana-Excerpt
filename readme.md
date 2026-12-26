@@ -100,6 +100,32 @@ QT_QPA_PLATFORM=offscreen ./build/app/Excerpt --preview build/example.png \
   --preview-width 880 --preview-theme dark --preview-page library
 ```
 
+### 可选的 AI 接口联调
+
+[联调工具](tools/ai-check) 单独使用 [OpenAI 官方 Node.js 包](https://github.com/openai/openai-node)，需要 Node.js 22 或更高版本。`npm test` 只访问本机模拟服务，使用 OpenSSL 命令行工具生成一次性 HTTPS 测试证书，测试结束后清理。`npm run check` 默认不发送请求。
+
+```sh
+cd tools/ai-check
+npm ci --ignore-scripts
+npm test
+npm run check
+```
+
+连接真实服务时，在该目录运行以下 Bash 命令。确认地址和模型后再输入对应密钥。本机回环地址可使用 HTTP，无需密钥时直接回车。远程地址需要 HTTPS 和密钥。
+
+```bash
+(
+  read -r -p '服务地址（含 /v1） ' OPENAI_BASE_URL
+  read -r -p '模型名 ' OPENAI_MODEL
+  read -r -s -p 'API 密钥 ' OPENAI_API_KEY
+  echo
+  export OPENAI_BASE_URL OPENAI_MODEL OPENAI_API_KEY
+  node check.mjs --live
+)
+```
+
+工具使用小猫和火车的固定例句，依次检查首轮对话、上下文追问、批量标签与英译、批量分类。最多发出四次请求，真实服务可能计费。工具不读取摘录库和桌面设置，不输出密钥、原始回复或服务端错误正文。通过表示这些样例符合预期，不能代替具体模型的质量评估。
+
 ## 项目沿革
 
 本仓库从 [ClassifyAndUse/Microsoft-Software](https://github.com/ClassifyAndUse/Microsoft-Software/tree/fbf2cdccac2c94cd31a1016aaa81df818a41a680) 独立延续，保留原有 Git 历史和 [MPL 2.0](LICENSE)。当前主分支以 C++ 桌面程序替换 Python 工具。历史分支、标签及 [旧 Wiki 录入说明](docs/legacy/about-adding-a-excerpts.md) 仅作为旧版参考。

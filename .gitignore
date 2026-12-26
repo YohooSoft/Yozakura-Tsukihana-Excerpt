@@ -6,3 +6,6 @@ CMakeUserPresets.json
 *.user
 *.cau
 *.file
+node_modules/
+.env
+.env.*
