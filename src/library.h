@@ -33,6 +33,7 @@ struct BatchResult {
 class Library {
 public:
     explicit Library(QString path);
+    const QString &filePath() const { return path_; }
     QString load();
     QString add(const Entry &entry);
     QString batch(const QList<BatchChange> &changes, BatchResult &result, bool apply, int *invalid = nullptr);

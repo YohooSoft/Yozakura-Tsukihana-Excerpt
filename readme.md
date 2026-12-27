@@ -6,7 +6,7 @@
 
 ## 出处和说话人
 
-输入「红楼梦」或「《红楼梦》」，详情和复习页都显示《红楼梦》。编辑时保留原来的输入，PDF 页码放在书名号外。手填「红楼梦.pdf·第8页」也会显示为《红楼梦.pdf》 · 第 8 页。
+输入「红楼梦」或「《红楼梦》」，详情和复习页都显示《红楼梦》。编辑时保留原来的输入，PDF 页码放在书名号外。手填「红楼梦.pdf·第8页」「《红楼梦.pdf》第八页」「红楼梦.pdf 第８页」，都显示为《红楼梦.pdf》 · 第 8 页。筛选和助手选书也能识别这些写法。原始出处保留，书名本身就叫《第八页》时照常显示。
 
 「作者」填作品作者，「说话人」可填说出这句话的人物。例如《红楼梦》里贾宝玉说的「这个妹妹我曾见过的。」，作者填曹雪芹，说话人填贾宝玉。说话人可以留空，也可以独立筛选、批量填写。保存一条后自动清空说话人。
 
@@ -28,12 +28,14 @@
 在「想聊哪本书？」下选择书名，点「聊聊这本书」即可准备一份[可编辑的提问草稿](docs/assistant-book.png)。第一行已选中，可以直接输入自己的问题。核对下方的引用后，点发送或按 Ctrl+Enter。只选书或准备草稿不会联网。
 
 - **图书从哪里来**　书目来自已保存摘录的「出处」。同一本书只列一次。书名号和 PDF 页码不影响归组，原始出处和页码保留。同名书按作者区分，缺少出处的记录不会被当成书。仍可在「摘录库」点「问 AI」单独讨论任意一条。
-- **会引用哪些内容**　根据所选图书的摘录讨论，不会读取整本书或上传 PDF。草稿保留多行原文、说话人和 PDF 页码，不附带私人释义、标签或译文。摘录较多时，按库中顺序选取正文合计不超过 12,000 个 UTF-16 单元的摘录，标明引用数和总数。首条本身过长时会标明截断。
-- **换书与追问**　切换书名会更新尚未编辑的引用。已修改的草稿会保留，点击「聊聊这本书」并确认才替换。对话、联网查资料和查摘录库各自保留输入与撤销记录。对话中可继续追问，点「新对话」清空上下文和各模式草稿后重新选书。选中文字可点「摘录选文」带到录入页核对。退出不会保存对话。
-
+- **整本书的摘录**　草稿包含这本书的所有有效摘录，保留多行原文、说话人和页码。不会上传 PDF，也不附带私人释义、标签或译文。可以改第一行的问题，也可以直接增删下面的材料。换书时保留手改的草稿，确认替换后才重写。
+- **长文分批**　发送时按当前草稿计算，超过 12,000 个 UTF-16 单元会先显示模型、地址、段数和含汇总在内的总请求数。确认后逐段阅读，最后汇总回答。每次请求都可能计费。取消确认不会发送，途中停止或出错会保留原稿，重试会从头开始。这个分段值不能保证适合每个模型的上下文窗口。
+- **续聊与删除**　成功的问答按会话保存在本机。重启后从「＋ → 历史对话」查看，选择「继续对话」或「删除」。换了模型地址仍可查看，切回原地址才能继续。点「新对话」可重新选书并清空各模式的输入，已保存的记录仍在。选中文字可点「摘录选文」带到录入页。
+- **隐私**　历史记录以可读的 JSON 文件保存在摘录库旁的 `zhailu.cau.conversations/`，不随摘录导出。未发送的草稿、单独的搜索结果和中间笔记不保存。确认「AI 解读」并成功回答后，发给模型的检索内容会进入历史。打开记录不会自动联网。追问只附带最近的上下文，长文沿用原问题和汇总回答，不会自动重发全部摘录。
 - **查摘录库** 在本机搜索正文、作者、说话人、出处、主题、意思、标签和译文，最多展示前十条。点「AI 解读」并确认，才会把这次显示的结果、搜索词和当前模型对话发给模型。
 - **联网查资料** 仅发送搜索词，默认查[中文维基百科](https://www.mediawiki.org/wiki/API:Search)和 [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)，返回编号、摘要和来源链接。也可在设置中填入支持 [JSON 搜索](https://docs.searxng.org/dev/search_api.html) 的 SearXNG 地址来替代默认来源。解读基于检索结果，请回到原始资料核对。
-- **连接模型** 在左下「设置」或输入框右下填写服务地址、模型名和密钥。使用 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 兼容接口。可填基址如 `https://api.openai.com/v1` 或完整的 `/chat/completions` 地址。本机服务可用 `http://localhost:11434/v1` 等回环地址并留空密钥，云端要求 HTTPS 和密钥。模型须已在对应服务可用。模型名、模型地址和自定义搜索地址在本机保留，密钥只用于当前进程。改模型地址会清除密钥及已有模型对话。不要在地址中嵌入凭据。
+- **连接模型** 在左下「设置」或输入框右下填写服务地址、模型名和密钥。使用 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 兼容接口。可填基址如 `https://api.openai.com/v1` 或完整的 `/chat/completions` 地址。本机服务可用 `http://localhost:11434/v1` 等回环地址并留空密钥，云端要求 HTTPS 和密钥。模型须已在对应服务可用。不要在地址中嵌入凭据。
+- **保存密钥**　在设置里点「完成」，程序通过 [QtKeychain](https://github.com/frankosterfeld/qtkeychain) 把密钥按完整的模型地址存进系统密钥环。重新打开时自动读取，换地址不会沿用原密钥。要删除时切回原地址，清空密钥再点「完成」。系统密钥环不可用时会提示，可选「仅本次使用」。连接配置和历史记录不保存密钥。
 
 ## 整份 PDF 高亮与批量整理
 
@@ -76,12 +78,14 @@ PDF 需有可提取文字和真实高亮批注。扫描图片、已压平的彩�
 在 Ubuntu 22.04 上，进入项目根目录后运行以下命令。其他系统请留意 Poppler 内部 API 的版本差异，已验证的版本是 22.02。
 
 ```sh
-sudo apt install build-essential cmake qt6-base-dev pkg-config libpoppler-private-dev poppler-data
+sudo apt install build-essential cmake qt6-base-dev pkg-config libpoppler-private-dev poppler-data qtkeychain-qt6-dev
 cmake -S . -B build/app -DCMAKE_BUILD_TYPE=Release
 cmake --build build/app --parallel
 ctest --test-dir build/app --output-on-failure
 ./build/app/Excerpt
 ```
+
+需要保存密钥时，请确认配置输出含 `Excerpt credentials: QtKeychain`。Linux 还需可用的桌面密钥环。缺少 Qt6Keychain 开发包仍能构建和使用模型，密钥仅在当前进程中有效。
 
 配置时查看 `Excerpt UI` 一行。默认优先使用本机已安装的 Tsukihana Windows SDK 0.6，找不到时自动使用 Qt 6 Widgets。私有 SDK 不随项目分发，构建过程也不会下载它。两种界面使用相同的摘录库和设置。
 
@@ -98,6 +102,22 @@ ctest --test-dir build/app --output-on-failure
 ```sh
 QT_QPA_PLATFORM=offscreen ./build/app/Excerpt --preview build/example.png \
   --preview-width 880 --preview-theme dark --preview-page library
+```
+
+### 可选的桌面联调
+
+普通 CTest 不访问线上服务。以下命令在临时设置和空摘录库中打开助手，以固定词 `Unicode` 查询中文维基百科与 Crossref，核对两边的来源链接和「AI 解读」入口，不调用模型。
+
+```sh
+cmake --build build/app --target search_check
+QT_QPA_PLATFORM=offscreen ./build/app/search_check
+```
+
+Linux 下可单独验证密钥环。需要 Qt6Keychain、`dbus-run-session` 和 `gnome-keyring-daemon`。脚本创建临时家目录和独立的 D-Bus 会话，用一次性测试数据检查重启、切换地址、清除和服务不可用的行为。
+
+```sh
+cmake --build build/app --target keyring_check
+bash tools/test-keyring.sh build/app/keyring_check
 ```
 
 ### 可选的 AI 接口联调

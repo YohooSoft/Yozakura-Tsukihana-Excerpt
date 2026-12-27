@@ -18,7 +18,7 @@ private slots:
     void namesakes();
     void draft();
     void invalid_rows();
-    void budget();
+    void longDraft();
 };
 
 void BooksTest::sources()
@@ -51,14 +51,18 @@ void BooksTest::source_pages()
     const QList<Entry> entries{excerpt("红楼梦.pdf·第8页", {}, "甲"),
                                excerpt("《红楼梦.PDF》　·　第　9　页", {}, "乙"),
                                excerpt("《红楼梦·第10页》", {}, "丙"),
+                               excerpt("《红楼梦》第十一页", {}, "丁"),
+                               excerpt("红楼梦.pdf　第１２页", {}, "戊"),
+                               excerpt("《红楼梦·第一百零八页》", {}, "己"),
                                excerpt("红楼梦·第8页补记", {}, "丁")};
     const auto books = collectBooks(entries);
     QCOMPARE(books.size(), 2);
     QCOMPARE(books.first().label(), "《红楼梦》");
-    QCOMPARE(books.first().rows, QList<int>({0, 1, 2}));
+    QCOMPARE(books.first().rows, QList<int>({0, 1, 2, 3, 4, 5}));
     QCOMPARE(books.last().label(), "《红楼梦·第8页补记》");
     const auto draft = bookDraft(books.first(), entries);
-    QVERIFY(draft.endsWith("[1] 第 8 页\n甲\n\n[2] 第 9 页\n乙\n\n[3] 第 10 页\n丙"));
+    QVERIFY(draft.endsWith("[1] 第 8 页\n甲\n\n[2] 第 9 页\n乙\n\n[3] 第 10 页\n丙"
+                           "\n\n[4] 第 11 页\n丁\n\n[5] 第 12 页\n戊\n\n[6] 第 108 页\n己"));
 }
 
 void BooksTest::namesakes()
@@ -127,7 +131,7 @@ void BooksTest::invalid_rows()
     QVERIFY(bookDraft({}, entries).isEmpty());
 }
 
-void BooksTest::budget()
+void BooksTest::longDraft()
 {
     const QString prefix(11998, u'甲');
     QList<Entry> entries{excerpt("书", {}, prefix), excerpt("书", {}, "放不下"),
@@ -136,17 +140,16 @@ void BooksTest::budget()
     QCOMPARE(books.size(), 1);
     int included = -1;
     auto draft = bookDraft(books.first(), entries, &included);
-    QCOMPARE(included, 2);
-    QVERIFY(draft.contains("2 / 4 条摘录"));
-    QVERIFY(draft.contains(prefix) && draft.endsWith("😀"));
-    QVERIFY(!draft.contains("放不下") && !draft.contains("多") && !draft.contains("截断"));
+    const QString start = "这本书有哪些值得细读的地方？\n《书》 · 4 条摘录\n\n[1]\n";
+    const QString rest = "\n\n[2]\n放不下\n\n[3]\n😀\n\n[4]\n多";
+    QCOMPARE(included, 4);
+    QCOMPARE(draft, start + prefix + rest);
 
     entries[0].text = prefix + "😀尾";
     draft = bookDraft(books.first(), entries, &included);
-    QCOMPARE(included, 1);
+    QCOMPARE(included, 4);
     QVERIFY(draft.isValidUtf16());
-    QVERIFY(draft.endsWith(prefix + "…"));
-    QVERIFY(draft.contains("1 / 4 条摘录") && draft.contains("截断"));
+    QCOMPARE(draft, start + prefix + "😀尾" + rest);
     QCOMPARE(entries[0].text, prefix + "😀尾");
 }
 

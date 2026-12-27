@@ -1,13 +1,14 @@
 #pragma once
 
 #include "books.h"
+#include "conversations.h"
 #include "research.h"
-#include <QJsonArray>
 #include <QTextCursor>
 #include <array>
 #include <functional>
 class QPushButton;
 class QLabel;
+class BookReader;
 
 class QComboBox;
 class QPlainTextEdit;
@@ -25,7 +26,11 @@ signals:
     void configurationChanged();
 
 private:
+    enum Mode { Chat, Web, Local };
     void settings();
+    void loadKey();
+    void saveSettings(bool onlyThisSession);
+    void showHistory();
     void welcome(QVBoxLayout *layout);
     void refreshBooks();
     void refreshTopic();
@@ -46,6 +51,9 @@ private:
     ExcerptUi::WorkspaceWindow &window;
     Library &library;
     Research *client;
+    BookReader *reader;
+    Conversations archive;
+    Conversation conversation;
     ExcerptUi::DataBinding *fields;
     ExcerptUi::Presentation *connection;
     QWidget *intro, *tools;
@@ -59,8 +67,11 @@ private:
     QPlainTextEdit *transcript, *input;
     QComboBox *mode;
     QLabel *status;
-    QPushButton *run, *explain, *clear;
-    QJsonArray history;
+    QPushButton *run, *explain, *clear, *browse;
+    QLabel *keyStatus;
+    QPushButton *saveConnection, *sessionOnly;
+    int keyRevision = 0;
+    bool keyEdited = false, loadingKey = false;
     QString question, evidence, pending;
-    bool awaitingModel = false, explaining = false;
+    bool awaitingModel = false, explaining = false, batching = false;
 };

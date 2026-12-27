@@ -32,6 +32,7 @@ private slots:
     void filter_rows();
     void source_and_speaker();
     void source_pages();
+    void page_numerals();
     void speaker_format();
     void tags_and_translation();
     void annotated_format();
@@ -193,7 +194,8 @@ void LibraryTest::source_pages()
     QVERIFY(lib.load().isEmpty());
     const QString display = "《红楼梦.pdf》 · 第 8 页";
     const QStringList sources{"红楼梦.pdf·第8页", display, " 《 红楼梦.pdf　·　第　8　页 》 ",
-                              "《红楼梦.pdf》·\t第 8页", "红楼梦.pdf·第9页"};
+                              "《红楼梦.pdf》·\t第 8页", "红楼梦.pdf·第八页", "《红楼梦.pdf》第８页",
+                              "《红楼梦.pdf　第　八　页》", "红楼梦.pdf 第８页", "红楼梦.pdf·第9页"};
     Entry row{"句", {}, {}, "曹雪芹", "句子", {}};
     for (const auto &source : sources) {
         row.source = source;
@@ -205,18 +207,43 @@ void LibraryTest::source_pages()
     QCOMPARE(lib.entries().size(), sources.size());
     for (int i = 0; i < sources.size(); ++i)
         QCOMPARE(lib.entries().at(i).source, sources.at(i));
-    for (int i = 0; i < 4; ++i) {
+    const QList<int> eighthPage{0, 1, 2, 3, 4, 5, 6, 7};
+    for (int i : eighthPage) {
         const auto &entry = lib.entries().at(i);
         QCOMPARE(entry.displaySource(), display);
         QCOMPARE(entry.citation(), "曹雪芹" + display);
         Entry filter;
         filter.source = entry.source;
-        QCOMPARE(lib.search(filter), QList<int>({0, 1, 2, 3}));
+        QCOMPARE(lib.search(filter), eighthPage);
     }
     QCOMPARE(readFile(path), bytes);
     QCOMPARE(formatSource("书·第8页补记"), "《书·第8页补记》");
     QCOMPARE(formatSource("《书》 · 上卷"), "《书》 · 上卷");
     QCOMPARE(formatSource("第8页"), "《第8页》");
+}
+
+void LibraryTest::page_numerals()
+{
+    QCOMPARE(formatSource("《书》第八页"), "《书》 · 第 8 页");
+    QCOMPARE(formatSource("书 · 第８页"), "《书》 · 第 8 页");
+    QCOMPARE(formatSource("书 第1２３页"), "《书》 · 第 123 页");
+    QCOMPARE(formatSource("书·第００８页"), "《书》 · 第 008 页");
+    QCOMPARE(formatSource("书·第二〇八页"), "《书》 · 第 208 页");
+    QCOMPARE(formatSource("《书 第十页》"), "《书》 · 第 10 页");
+    QCOMPARE(formatSource("书·第十二页"), "《书》 · 第 12 页");
+    QCOMPARE(formatSource("书·第二十一页"), "《书》 · 第 21 页");
+    QCOMPARE(formatSource("书·第一百零八页"), "《书》 · 第 108 页");
+    QCOMPARE(formatSource("书·第两千〇七页"), "《书》 · 第 2007 页");
+    QCOMPARE(formatSource("书·第一万零八页"), "《书》 · 第 10008 页");
+    QCOMPARE(formatSource("书·第两万页"), "《书》 · 第 20000 页");
+    QCOMPARE(formatSource("书·第十二万三千四百五十六页"), "《书》 · 第 123456 页");
+    QCOMPARE(formatSource("《第八页》"), "《第八页》");
+    QCOMPARE(formatSource("《书》第八页附记"), "《书》第八页附记");
+    for (const QString &title : QStringList{"第８页", "第八页", "书第八页", "书·第８页补记",
+             "书·第八十十页", "书·第十百页", "书·第一百零页", "书·第一百二页", "书·第两十页",
+             "书·第万页", "书·第一万万页", "书·第８十页", "书·第-8页", "书·第八.五页",
+             "书·第一万零一千页", "书·第零十页", "书·第两百零零一页", "书·第八八页"})
+        QCOMPARE(formatSource(title), "《" + title + "》");
 }
 
 void LibraryTest::speaker_format()

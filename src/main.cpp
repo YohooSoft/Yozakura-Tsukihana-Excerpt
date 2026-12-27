@@ -4,6 +4,7 @@
 #include <QBuffer>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -60,6 +61,10 @@ int main(int argc, char **argv)
     // A preview must never activate a running window or read the user's library.
     QTemporaryDir temp;
     if (!temp.isValid()) return 1;
+    // A preview also uses disposable connection settings, without a keychain lookup.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temp.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, temp.path());
     Library samples(temp.filePath("zhailu.cau"));
     if (!samples.load().isEmpty()) return 1;
     const QList<Entry> examples = {

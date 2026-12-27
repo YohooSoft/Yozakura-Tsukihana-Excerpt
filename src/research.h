@@ -19,6 +19,7 @@ class Research : public QObject {
 
 public:
     explicit Research(QObject *parent = nullptr);
+    static QString addressError(const QString &address);
     static QString validate(const AiConfig &config);
     void chat(const AiConfig &config, const QJsonArray &messages);
     void search(const QString &query, const QString &searxUrl);

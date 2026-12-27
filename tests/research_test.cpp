@@ -89,6 +89,8 @@ void ResearchTest::failures()
     const QList<QByteArray> replies{
         http("my-test-key", 307, redirect), http("my-test-key", 401), http("{}", 429),
         http("{bad json"), http(R"({"error":{"message":"my-test-key"}})"), http("{}"),
+        http(R"({"choices":[{"finish_reason":"length","message":{"content":"不完整"}}]})"),
+        http(R"({"choices":[{"finish_reason":"content_filter","message":{"content":"不完整"}}]})"),
         "HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n",
         "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + QByteArray(2097153, 'z')
     };

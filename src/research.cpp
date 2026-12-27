@@ -93,6 +93,11 @@ Research::Research(QObject *parent)
     });
 }
 
+QString Research::addressError(const QString &address)
+{
+    return validateEndpoint(QUrl(address.trimmed(), QUrl::StrictMode));
+}
+
 QString Research::validate(const AiConfig &config)
 {
     const QUrl url(config.endpoint.trimmed(), QUrl::StrictMode);
@@ -199,6 +204,9 @@ void Research::complete(QNetworkReply *reply, QString error)
     QString text;
     if (error.isEmpty()) {
         const auto choice = json.value("choices").toArray().at(0).toObject();
+        const auto reason = choice.value("finish_reason").toString();
+        if (reason == "length" || reason == "content_filter")
+            return emit finished({}, "模型未完整返回结果，请检查长度限制或服务策略后重试。");
         text = choice.value("message").toObject().value("content").toString().trimmed();
         if (text.isEmpty()) error = "模型未返回文字，请检查模型名称和 Chat Completions 接口。";
         const QString key = QString::fromLatin1(reply->request().rawHeader("Authorization").mid(7));

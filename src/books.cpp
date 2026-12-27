@@ -57,10 +57,8 @@ QString bookDraft(const Book &book, const QList<Entry> &entries, int *included)
 {
     if (included) *included = 0;
     if (book.title.isEmpty()) return {};
-    qsizetype remaining = 12000;
     QString excerpts;
-    int count = 0, total = 0;
-    bool truncated = false;
+    int count = 0;
     for (int row : book.rows) {
         if (row < 0 || row >= entries.size()) continue;
         const auto &entry = entries.at(row);
@@ -69,28 +67,16 @@ QString bookDraft(const Book &book, const QList<Entry> &entries, int *included)
         const auto author = entry.author.trimmed();
         if (author != book.author && (book.namesake || !author.isEmpty())) continue;
         if (QStringView(entry.text).trimmed().isEmpty()) continue;
-        ++total;
-        if (truncated || !remaining) continue;
-        auto text = entry.text;
-        if (text.size() > remaining) {
-            if (count) continue;
-            qsizetype end = remaining - 1;
-            if (text.at(end - 1).isHighSurrogate()) --end;
-            text = text.left(end) + u'…';
-            truncated = true;
-        }
-        remaining -= text.size();
         excerpts += "\n\n[" + QString::number(++count) + "]";
         if (!page.isEmpty()) excerpts += " " + page;
         const auto speaker = entry.speaker.trimmed();
         if (!speaker.isEmpty()) excerpts += " · 说话人 " + speaker;
-        excerpts += '\n' + text;
+        excerpts += '\n';
+        excerpts += entry.text;
     }
     if (!count) return {};
     if (included) *included = count;
     QString draft = "这本书有哪些值得细读的地方？\n" + book.author + book.title;
-    if (count == total) draft += QString(" · %1 条摘录").arg(count);
-    else draft += QString(" · 本次引用 %1 / %2 条摘录").arg(count).arg(total);
-    if (truncated) draft += "（首条摘录过长，已截断）";
+    draft += QString(" · %1 条摘录").arg(count);
     return draft + excerpts;
 }
