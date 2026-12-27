@@ -67,6 +67,24 @@ int main(int argc, char **argv)
     } else if (step == "remove-second") {
         if (!key->text().isEmpty() || !switchTo(other, second, {}) || Credentials::remembered(other))
             return 19;
+    } else if (step == "presets") {
+        auto *preset = s.window.findChild<QComboBox *>("ai_service");
+        if (!preset) return 20;
+        auto select = [&](const QString &name, const QString &expected, const QString &replacement) {
+            return answerSheets(s.window, [&] { s.button("modelButton")->click(); }, [&](QDialog *) {
+                preset->setCurrentText(name);
+                // Choosing a preset does not emit editingFinished on the address field.
+                if (!QTest::qWaitFor([&] { return s.button("saveSettings")->isEnabled(); }, 3000)
+                    || key->text() != expected) return false;
+                s.edit("ai_model")->setText("test-model");
+                key->setText(replacement);
+                s.button("saveSettings")->click();
+                return true;
+            });
+        };
+        if (!select("OpenAI", {}, sample) || !Credentials::remembered(address->text())) return 21;
+        if (!select("本地模型", {}, {}) || Credentials::remembered(address->text())) return 22;
+        if (!select("OpenAI", sample, {}) || Credentials::remembered(address->text())) return 23;
     } else {
         if (address->text() != endpoint || !QTest::qWaitFor(ready, 3000)) return 9;
         if (step == "remove") {

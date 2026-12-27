@@ -18,7 +18,7 @@ dbus-run-session -- bash -euo pipefail -c '
     head -c 40 /dev/urandom | base64 -w 0 | gnome-keyring-daemon --unlock \
         --components=secrets --control-directory="$XDG_RUNTIME_DIR/keyring" >/dev/null
     test -S "$XDG_RUNTIME_DIR/keyring/control"
-    for step in set read race set-second switch-back remove missing remove-second; do
+    for step in set read race set-second switch-back remove missing remove-second presets; do
         timeout 15 "$1" "$step"
     done
 ' _ "$check"

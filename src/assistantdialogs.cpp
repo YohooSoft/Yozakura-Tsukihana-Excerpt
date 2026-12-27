@@ -6,6 +6,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -13,6 +14,9 @@ using namespace ExcerptUi;
 using namespace PageWidgets;
 
 namespace {
+const QString openAiEndpoint = QStringLiteral("https://api.openai.com/v1");
+const QString localEndpoint = QStringLiteral("http://localhost:11434/v1");
+
 QString keyHelp()
 {
     return Credentials::available()
@@ -124,6 +128,12 @@ void Assistant::settings()
     auto *layout = new QVBoxLayout(connection);
     layout->addWidget(label("连接设置",14,true));
     auto *group = new SettingsGroup;
+    auto *service = named(new QComboBox, "ai_service");
+    service->setAccessibleName("服务预设");
+    service->addItem("OpenAI", openAiEndpoint);
+    service->addItem("本地模型", localEndpoint);
+    service->addItem("自定义", QString());
+    group->add("服务预设", service);
     QSettings settings;
     for (const auto &key : QStringList{"endpoint", "model", "key", "search"}) {
         const bool secret = key == "key";
@@ -131,14 +141,14 @@ void Assistant::settings()
         QString title;
         if (key == "endpoint") {
             title = "模型地址";
-            edit->setPlaceholderText("http://localhost:11434/v1");
+            edit->setPlaceholderText("OpenAI 兼容接口地址");
         } else if (key == "model") {
             title = "模型";
             edit->setPlaceholderText("服务中的模型名称");
         } else if (secret) {
-            title = "密钥";
+            title = "API 密钥";
             edit->setEchoMode(QLineEdit::Password);
-            edit->setPlaceholderText("API 密钥，本地可留空");
+            edit->setPlaceholderText("云端必填，本地可留空");
             edit->setClearButtonEnabled(true);
         } else {
             title = "搜索地址";
@@ -194,17 +204,26 @@ void Assistant::settings()
     };
     connect(modelButton,&QPushButton::clicked,this,open);
     connect(settingsButton,&QPushButton::clicked,this,open);
-    auto update = [this] {
-        const auto model = config().model;
-        const auto host = QUrl(config().endpoint).host();
+    // The endpoint is the source of truth. Opening the sheet, restoring a
+    // cancelled edit or typing a custom address must not reapply defaults.
+    auto update = [this, service] {
+        const auto cfg = config();
+        const auto &model = cfg.model;
+        const auto host = QUrl(cfg.endpoint).host();
+        const auto preset = service->findData(cfg.endpoint);
+        const QSignalBlocker block(service);
+        service->setCurrentIndex(preset < 0 ? service->findData(QString()) : preset);
         const auto title = model.isEmpty() ? "设置模型" : model;
         const int limit = window.isCompact() ? 72 : 169;
         modelButton->setText(modelButton->fontMetrics().elidedText(title, Qt::ElideRight,limit));
         modelButton->setMaximumWidth(modelButton->fontMetrics().horizontalAdvance(modelButton->text())+24);
         modelButton->setToolTip(title);
-        const auto caption = host.isEmpty() ? model : host + " · " + model;
+        const auto name = host.isEmpty() || preset < 0 ? host : service->currentText();
+        auto caption = name;
+        if (!name.isEmpty() && !model.isEmpty()) caption += " · ";
+        caption += model;
         provider->setText(provider->fontMetrics().elidedText(caption,Qt::ElideRight,174));
-        provider->setToolTip(caption);
+        provider->setToolTip(host.isEmpty() || model.isEmpty() ? caption : host + " · " + model);
         provider->setVisible(!caption.isEmpty());
     };
     connect(&window,&WorkspaceWindow::compactChanged,this,update);
@@ -225,6 +244,13 @@ void Assistant::settings()
         }
         if (key == "endpoint" || key == "model") update();
         if (key == "endpoint" || key == "model" || key == "key") emit configurationChanged();
+    });
+    connect(service, &QComboBox::currentIndexChanged, this, [this, service] {
+        const auto endpoint = service->currentData().toString();
+        fields->setValue("endpoint", endpoint);
+        fields->setValue("model", endpoint == openAiEndpoint ? QStringLiteral("gpt-5.4-mini") : QString());
+        // A preset changes the address without the line edit losing focus.
+        loadKey();
     });
     update();
     loadKey();
