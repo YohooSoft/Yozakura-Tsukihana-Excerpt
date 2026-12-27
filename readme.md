@@ -4,7 +4,7 @@
 
 ![摘录库与阅读详情](docs/library.png)
 
-[试用阅读窗交互原型](docs/prototypes/reading-window/README.md)　从摘录直接跳到书中的高亮位置。原型使用内置样书，可离线体验，尚未集成到桌面版。
+[试用阅读窗交互原型](docs/prototypes/reading-window/README.md)　从摘录跳到 EPUB 原句，查看每处高亮的页码、章节和段落，按颜色选择显示哪些高亮。原型使用内置样书，可离线体验，尚未集成到桌面版。
 
 ## 出处和说话人
 

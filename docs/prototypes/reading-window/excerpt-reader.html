@@ -27,7 +27,8 @@
         min-width: 0;
       }
       #excerpt-workspace button:not(:disabled),
-      #excerpt-workspace select {
+      #excerpt-workspace select,
+      #excerpt-workspace .cursor-interaction {
         cursor: pointer;
       }
       #excerpt-workspace .rw-titlebar {
@@ -181,6 +182,22 @@
         --eb-hi: var(--eb-sun);
         --eb-flash: var(--eb-sun-strong);
         --eb-tint: var(--eb-selgold);
+      }
+      #excerpt-workspace [data-hue='yellow'] {
+        --eb-hi: var(--eb-sun);
+        --eb-flash: var(--eb-sun-strong);
+      }
+      #excerpt-workspace [data-hue='green'] {
+        --eb-hi: var(--eb-leaf);
+        --eb-flash: var(--eb-leaf-strong);
+      }
+      #excerpt-workspace [data-hue='blue'] {
+        --eb-hi: light-dark(#c5e2ff, #234d77);
+        --eb-flash: light-dark(#92c7ff, #2e659c);
+      }
+      #excerpt-workspace [data-hue='pink'] {
+        --eb-hi: light-dark(#ffd2e2, #693448);
+        --eb-flash: light-dark(#fba9c5, #8b4765);
       }
       #excerpt-workspace .eb-switch {
         display: flex;
@@ -469,15 +486,6 @@
         letter-spacing: 0.04em;
         margin: 5px auto 0;
       }
-      #excerpt-workspace .eb-columns {
-        column-count: 2;
-        column-gap: 1.55em;
-        line-height: 1.8;
-        font-size: clamp(15px, 3.05cqi, 17px);
-      }
-      #excerpt-workspace .eb-columns p {
-        text-indent: 1em;
-      }
       #excerpt-workspace .eb-footnote {
         border-top: 1px solid var(--eb-line);
         margin-top: 16px;
@@ -490,7 +498,7 @@
         padding: 13px;
       }
       #excerpt-workspace [data-open='proof'] .eb-panel {
-        width: min(100%, 875px);
+        width: min(100%, 562px);
         padding: 17px 21px;
       }
       #excerpt-workspace [data-open='proof'] .eb-toprow h3 {
@@ -521,14 +529,6 @@
         margin: 3px 0 13px;
         color: var(--eb-dim);
       }
-      #excerpt-workspace .eb-comparison {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 13px;
-      }
-      #excerpt-workspace .eb-compare-tabs {
-        display: none;
-      }
       #excerpt-workspace .eb-leaf,
       #excerpt-workspace .eb-cropped {
         background: var(--eb-paper);
@@ -553,9 +553,6 @@
         color: var(--eb-fg);
         font-weight: 530;
       }
-      #excerpt-workspace .eb-in .eb-prooflabel span {
-        color: var(--eb-accent);
-      }
       #excerpt-workspace .eb-preview {
         margin-top: 10px;
       }
@@ -569,35 +566,11 @@
       }
       #excerpt-workspace .eb-preview .eb-artwork .eb-plate {
         height: auto;
-        max-height: 87px;
+        max-width: 390px;
         margin: 0 auto;
       }
       #excerpt-workspace .eb-preview .eb-artwork figcaption {
         font-size: 11px;
-      }
-      #excerpt-workspace .eb-cropbox {
-        margin-inline: 5px;
-        outline: 1.5px solid var(--eb-accent);
-        outline-offset: 1px;
-        border-radius: 1px;
-      }
-      #excerpt-workspace .eb-cropbox:before,
-      #excerpt-workspace .eb-cropbox:after {
-        content: '';
-        position: absolute;
-        width: 6px;
-        height: 6px;
-        background: var(--eb-menu);
-        border: 1.5px solid var(--eb-accent);
-        border-radius: 2px;
-      }
-      #excerpt-workspace .eb-cropbox:before {
-        left: 0;
-        top: 0;
-      }
-      #excerpt-workspace .eb-cropbox:after {
-        right: 0;
-        bottom: 0;
       }
       #excerpt-workspace .eb-preview .eb-bodysample p {
         font: 400 13px/1.75 var(--eb-serif);
@@ -606,18 +579,6 @@
       }
       #excerpt-workspace .eb-preview .eb-bodysample p + p {
         margin-top: 5px;
-      }
-      #excerpt-workspace .eb-in .eb-bodysample p {
-        text-indent: 1.4em;
-      }
-      #excerpt-workspace .eb-twocol {
-        column-count: 2;
-        column-gap: 18px;
-        column-rule: 1px solid var(--eb-line);
-      }
-      #excerpt-workspace .eb-preview .eb-bodysample mark {
-        background: var(--eb-sun);
-        color: inherit;
       }
       #excerpt-workspace .eb-preview .eb-footnote {
         font-size: 11px;
@@ -663,15 +624,6 @@
       #excerpt-workspace .eb-cropped .eb-artwork {
         margin: 23px 0;
       }
-      @container ebprint (max-width:412px) {
-        #excerpt-workspace .eb-columns {
-          column-count: 1;
-          font-size: 16px;
-        }
-        #excerpt-workspace .eb-columns p {
-          text-indent: 2em;
-        }
-      }
       @container exbook (max-width:825px) {
         #excerpt-workspace .eb-record {
           display: none;
@@ -687,25 +639,8 @@
         #excerpt-workspace .eb-layer[data-open='proof'] {
           padding: 8px;
         }
-        #excerpt-workspace .eb-comparison {
-          display: block;
-        }
-        #excerpt-workspace .eb-compare-tabs {
-          display: flex;
-          margin: 10px 0;
-        }
-        #excerpt-workspace .eb-compare-tabs button {
-          flex: 1;
-        }
-        #excerpt-workspace .eb-comparison[data-see='source'] .eb-out,
-        #excerpt-workspace .eb-comparison[data-see='epub'] .eb-in {
-          display: none;
-        }
         #excerpt-workspace .eb-preview .eb-bodysample p {
           font-size: 14px;
-        }
-        #excerpt-workspace .eb-preview .eb-artwork .eb-plate {
-          max-height: none;
         }
         #excerpt-workspace .eb-artwork {
           margin: 12px auto 15px;
@@ -973,6 +908,81 @@
       #excerpt-workspace .ws-job .ws-link {
         margin-left: auto;
         font-size: 12px;
+      }
+      #excerpt-workspace .ws-job .ws-link + .ws-link {
+        margin-left: 5px;
+      }
+      #excerpt-workspace .ws-page-hint {
+        color: var(--ws-dim);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #excerpt-workspace .eb-layer[data-open='locations'] .eb-panel {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        width: min(100%, 548px);
+        padding-block: 16px;
+      }
+      #excerpt-workspace .eb-locations {
+        font-variant-numeric: tabular-nums;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+      #excerpt-workspace .eb-locations button:focus-visible {
+        outline-offset: -2px;
+      }
+      #excerpt-workspace .eb-location em {
+        margin-left: 8px;
+        color: var(--ws-dim);
+        font: 400 12px/1.5 var(--eb-ui);
+      }
+      #excerpt-workspace .eb-location {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        text-align: left;
+        padding: 11px 5px;
+        border-top: 1px solid var(--eb-line);
+        font: 400 14px/1.55 var(--eb-ui);
+      }
+      #excerpt-workspace button.eb-location:hover {
+        background: var(--eb-hover);
+      }
+      #excerpt-workspace .eb-location i {
+        width: 4px;
+        height: 29px;
+        flex: none;
+        border-radius: 4px;
+        background: var(--eb-flash);
+      }
+      #excerpt-workspace .eb-location i[data-muted] {
+        background: var(--eb-edge);
+      }
+      #excerpt-workspace .eb-location > span {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #excerpt-workspace .eb-location small {
+        display: flex;
+        gap: 1px 10px;
+        flex-wrap: wrap;
+        color: var(--ws-dim);
+        font-size: 12px;
+        margin-top: 3px;
+      }
+      #excerpt-workspace .eb-location b {
+        font-weight: 500;
+        color: var(--ws-tag);
+      }
+      #excerpt-workspace .eb-location svg {
+        color: var(--ws-dim);
+      }
+      #excerpt-workspace .eb-locations .eb-pending b {
+        color: var(--eb-gold);
       }
       #excerpt-workspace .ws-job .ws-tick {
         color: var(--eb-green);
@@ -1316,9 +1326,10 @@
       #excerpt-workspace mark.ws-mark:hover {
         background: var(--eb-flash);
       }
-      #excerpt-workspace .ws-line .ws-bookdesk mark.ws-mark[aria-current] {
+      #excerpt-workspace .ws-line .ws-bookdesk mark.ws-mark {
         background: linear-gradient(transparent 84%, var(--eb-flash) 84%);
         border-radius: 0;
+        box-shadow: none;
       }
       #excerpt-workspace .ws-bottom {
         display: flex;
@@ -1405,13 +1416,6 @@
       #excerpt-workspace .ws-bookdesk .eb-prose p + p {
         margin-top: 0.58em;
       }
-      #excerpt-workspace .ws-bookdesk .eb-columns {
-        font-size: clamp(15px, 3.15cqi, 17px);
-        line-height: 1.82;
-      }
-      #excerpt-workspace .ws-bookdesk .eb-columns p {
-        text-indent: 1em;
-      }
       #excerpt-workspace .ws-bookdesk .ws-mark {
         padding: 1px 0;
       }
@@ -1491,12 +1495,6 @@
       }
       #excerpt-workspace .ws-note .ws-link {
         font-size: 12px;
-      }
-      @container ebprint (max-width:412px) {
-        #excerpt-workspace .ws-bookdesk .eb-columns {
-          column-count: 1;
-          font-size: 16px;
-        }
       }
       #excerpt-workspace .ws-assistant {
         flex: 1;
@@ -1897,11 +1895,9 @@
         #excerpt-workspace .ws-result {
           font-size: 12px;
         }
-
         #excerpt-workspace .ws-columns {
           gap: 17px;
         }
-
         #excerpt-workspace .ws-locations {
           gap: 4px;
         }
@@ -1966,7 +1962,6 @@
         #excerpt-workspace .ws-bookdesk .eb-page .eb-prose {
           line-height: 1.98;
         }
-
         #excerpt-workspace .ws-history button {
           width: 32px;
         }
@@ -2048,9 +2043,6 @@
         #excerpt-workspace .eb-agenttitle > span {
           font-size: 12px;
         }
-        #excerpt-workspace .eb-twocol {
-          column-count: 1;
-        }
         #excerpt-workspace .eb-panel .eb-toprow h3 {
           font-size: 16px;
         }
@@ -2088,7 +2080,6 @@
         #excerpt-workspace .ws-searchrow {
           gap: 6px;
         }
-
         #excerpt-workspace .ws-composebar {
           font-size: 12px;
         }
@@ -2106,9 +2097,6 @@
         }
         #excerpt-workspace .eb-panel .eb-actions button {
           font-size: 12px;
-        }
-        #excerpt-workspace .eb-compare-tabs button {
-          padding-inline: 6px;
         }
       }
       @media (pointer: coarse) {
@@ -2163,7 +2151,6 @@
         #excerpt-workspace .ws-bottom {
           gap: 8px;
         }
-
         #excerpt-workspace .ws-menu {
           top: 58px;
         }
@@ -2220,6 +2207,16 @@
         border-radius: inherit;
         border: 0;
         box-shadow: none;
+      }
+      #excerpt-workspace .rw-window.rw-measure {
+        visibility: hidden;
+        pointer-events: none;
+        top: 0;
+        left: 0;
+        box-shadow: none;
+      }
+      #excerpt-workspace .rw-window .rw-continuation {
+        margin: 0 auto 1em;
       }
       #excerpt-workspace .rw-opening {
         animation: rw-pop 0.18s ease-out;
@@ -2445,10 +2442,6 @@
       #excerpt-workspace .rw-window .eb-page .eb-prose p + p {
         margin-top: 0.66em;
       }
-      #excerpt-workspace .rw-window .eb-page .eb-prose.eb-columns {
-        line-height: 1.8;
-        font-size: calc(var(--ws-reading) - 1px);
-      }
       #excerpt-workspace .rw-window .eb-page .eb-artwork {
         margin: 10px auto 14px;
         width: min(100%, 490px);
@@ -2549,6 +2542,16 @@
       #excerpt-workspace .rw-foot .eb-switch {
         justify-self: start;
       }
+      #excerpt-workspace .rw-pending {
+        font: 450 13px/1.6 var(--eb-ui);
+        color: var(--eb-accent);
+        font-variant-numeric: tabular-nums;
+      }
+      #excerpt-workspace .rw-foot .ws-link {
+        justify-self: start;
+        color: var(--rw-accent);
+        font-size: 12px;
+      }
       #excerpt-workspace .rw-foot .rw-tool {
         color: var(--rw-accent);
         justify-self: end;
@@ -2576,6 +2579,9 @@
         right: 44px;
         z-index: 5;
         width: min(258px, 92%);
+        max-height: calc(100% - 65px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
         background: var(--rw-surface);
         box-shadow: 0 3px 20px var(--rw-shadow);
         border: 1px solid var(--eb-line);
@@ -2614,6 +2620,54 @@
       }
       #excerpt-workspace .rw-scale .ws-link {
         font-size: 12px;
+      }
+      #excerpt-workspace .rw-scale > .rw-colors {
+        display: block;
+      }
+      #excerpt-workspace .rw-color-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 7px;
+        min-height: 25px;
+      }
+      #excerpt-workspace .rw-palette {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 12px;
+        margin-top: 3px;
+      }
+      #excerpt-workspace .rw-palette label {
+        display: flex;
+        align-items: center;
+        min-height: 34px;
+        gap: 7px;
+        color: var(--eb-fg);
+        padding: 0 5px;
+        border-radius: 7px;
+        user-select: none;
+      }
+      #excerpt-workspace .rw-palette label:hover {
+        background: var(--eb-hover);
+      }
+      #excerpt-workspace .rw-palette i {
+        background: var(--eb-flash);
+        height: 14px;
+        width: 14px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 0.5px var(--rw-line);
+      }
+      #excerpt-workspace .rw-palette input {
+        margin-left: auto;
+        width: 15px;
+        height: 15px;
+        accent-color: var(--rw-accent);
+      }
+      #excerpt-workspace .rw-pin[data-muted] {
+        visibility: hidden;
+      }
+      #excerpt-workspace .rw-reading .ws-note[data-muted] {
+        border-color: var(--rw-line);
       }
       #excerpt-workspace .rw-pane {
         display: flex;
@@ -3036,6 +3090,9 @@
         #excerpt-workspace .rw-window .rw-scale {
           top: 55px;
         }
+        #excerpt-workspace .rw-palette label {
+          min-height: 44px;
+        }
         @container rdwindow (max-width:524px) {
           #excerpt-workspace .rw-lights button:not(:first-child) {
             display: none;
@@ -3213,7 +3270,8 @@
         const books = [
           {
             name: '海上旧园',
-            format: 'PDF',
+            format: 'EPUB',
+            inputFormat: 'PDF',
             art: 'garden',
             start: 1,
             selected: 'old',
@@ -3436,6 +3494,108 @@
           notes: [{ id: 'jade', k: 'q', refs: ['jade'] }],
         });
         const plain = (row) => row.map((v) => (Array.isArray(v) ? v[1] : v)).join('');
+        const inkNames = { yellow: '黄色', green: '绿色', blue: '蓝色', pink: '粉色' };
+        const spotInk = {
+          jade: 'yellow',
+          grandma: 'green',
+          lamp: 'yellow',
+          bell: 'blue',
+          key: 'green',
+          shore: 'pink',
+        };
+        // 导入前的高亮清单独立于转写结果。每一处都有来源标识，不能按句子去重。
+        const sourceMarks = [
+          {
+            id: 'step',
+            page: 1,
+            hue: 'blue',
+            quote: '树影慢慢爬过台阶，早晨就进了园子。',
+            after: '我在一棵大树下站定',
+          },
+          {
+            id: 'card',
+            page: 1,
+            hue: 'pink',
+            quote: '我在这里等你。',
+            before: '背面只有一行褪了色的蓝字：“',
+          },
+          {
+            id: 'old',
+            page: 2,
+            hue: 'green',
+            quote: '上海中山公园，旧时也称兆丰花园。',
+            after: '我这才明白',
+          },
+          {
+            id: 'shade',
+            page: 2,
+            hue: 'yellow',
+            quote: '名字换过，树荫却一年一年留了下来。',
+            before: '每天上学路过的地方。',
+          },
+          {
+            id: 'bridge',
+            page: 3,
+            hue: 'blue',
+            quote: '一九五八年，香花桥从法华镇迁到了中山公园。',
+            after: '① 我在手里的旧地图上',
+          },
+          {
+            id: 'flowers',
+            page: 4,
+            hue: 'pink',
+            quote: '园里的牡丹也从法华镇移来。',
+            before: '后来才读到，',
+          },
+          {
+            id: 'phone',
+            page: 5,
+            hue: 'blue',
+            quote: '我在这里等你。',
+            before: '电话接通了，母亲在那头说：“',
+          },
+        ];
+        function matchHighlights(b) {
+          const found = new Map();
+          b.chapters.forEach((chapter, p) => {
+            const paragraphs = chapter.body.map(plain);
+            chapter.body.forEach((row, r) =>
+              row.forEach((part, pos) => {
+                if (!Array.isArray(part)) return;
+                const [id, quote] = part,
+                  start = plain(row.slice(0, pos)).length,
+                  end = start + quote.length;
+                const before = paragraphs.slice(0, r).join('') + paragraphs[r].slice(0, start);
+                const after = paragraphs[r].slice(end) + paragraphs.slice(r + 1).join('');
+                if (!found.has(id)) found.set(id, []);
+                found.get(id).push({ p, r, start, end, quote, before, after });
+              }),
+            );
+          });
+          b.locations = sourceMarks.map((source) => {
+            const candidates = found.get(source.id) || [],
+              hit = candidates[0];
+            let reason = '';
+            if (!hit) reason = '未找到对应位置';
+            else if (candidates.length !== 1) reason = '找到多个位置';
+            else if (hit.quote !== source.quote) reason = '原句有差异';
+            else if (!hit.before.endsWith(source.before || '') || !hit.after.startsWith(source.after || ''))
+              reason = '前后文有差异';
+            const target = reason ? null : { p: hit.p, r: hit.r, start: hit.start, end: hit.end };
+            const spot = b.spots[source.id];
+            if (spot) {
+              spot.pending = !!reason;
+              spot.hue = source.hue;
+            }
+            return { ...source, target, reason };
+          });
+          for (const n of b.notes) {
+            n.sourceIds ??= [...n.refs];
+            const items = n.sourceIds.map((id) => b.locations.find((t) => t.id === id));
+            n.refs = items.filter((t) => t?.target).map((t) => t.id);
+            if (!n.text) n.text = items.map((t) => t?.quote).join('');
+          }
+        }
         books.forEach((b) => {
           b.spots = {};
           let line = 1;
@@ -3443,16 +3603,45 @@
             c.line = line++;
             c.body.forEach((row, r) => {
               row.forEach((v, pos) => {
-                if (Array.isArray(v)) b.spots[v[0]] = { p, r, pos, line, quote: v[1], row };
+                if (Array.isArray(v))
+                  b.spots[v[0]] = { p, r, pos, line, quote: v[1], row, hue: spotInk[v[0]] || '' };
               });
               line++;
             });
             c.end = line - 1;
           });
+          if (b.inputFormat === 'PDF') matchHighlights(b);
           b.notes.forEach((n) => {
             if (!n.text) n.text = b.spots[n.refs[0]].quote;
           });
+          b.colors =
+            b.format === 'EPUB'
+              ? Object.keys(inkNames).filter((hue) => Object.values(b.spots).some((s) => s.hue === hue))
+              : [];
+          b.hiddenColors = new Set();
         });
+        function exportColorChoices() {
+          return Object.fromEntries(
+            books.filter((b) => b.colors.length).map((b) => [b.name, [...b.hiddenColors]]),
+          );
+        }
+        function loadColorChoices(data) {
+          for (const b of books) {
+            const saved = data?.[b.name];
+            b.hiddenColors = new Set(
+              Array.isArray(saved) ? b.colors.filter((hue) => saved.includes(hue)) : [],
+            );
+          }
+        }
+        const colorStore = 'excerpt-reader:demo:color-visibility:v1';
+        try {
+          loadColorChoices(JSON.parse(localStorage.getItem(colorStore) || '{}'));
+        } catch {}
+        function persistColors() {
+          try {
+            localStorage.setItem(colorStore, JSON.stringify(exportColorChoices()));
+          } catch {}
+        }
         const sequence = [
           'jade',
           'old',
@@ -3473,14 +3662,12 @@
           .flatMap((b, i) => b.notes.map((n) => ({ b, i, n })))
           .sort((left, right) => sequence.indexOf(left.n.id) - sequence.indexOf(right.n.id));
         const plateCache = new Map();
-        function plate(p, outlined) {
+        function plate(p) {
           const ch = books[0].chapters[p];
           return (
             '<figure class="eb-artwork' +
             (ch.caption ? ' eb-captioned' : '') +
-            '"><div class="eb-paperimage' +
-            (outlined ? ' eb-cropbox' : '') +
-            '"><canvas class="eb-plate" data-ill="' +
+            '"><div class="eb-paperimage"><canvas class="eb-plate" data-ill="' +
             p +
             '" role="img" aria-label="' +
             (ch.caption || ch.title + '，江南园林插画') +
@@ -3955,170 +4142,78 @@
           );
         }
         // 导入、转写和问答只读取内置示例。
-        const agentSamples = [
-          {
-            heading: '清晨入园',
-            paragraphs: [
-              '清早，卖豆浆的摊子刚刚支起来，公园的门已经开了。晨练的人熟门熟路地绕过花坛，向水边走去。',
-              '树影慢慢爬过台阶，早晨就进了园子。我在一棵大树下站定，翻出外婆留下的那张明信片。',
-              '明信片正面印着“兆丰花园”，背面只有一行褪了色的蓝字：“我在这里等你。”',
-            ],
-          },
-          {
-            heading: '一座花园的旧名',
-            paragraphs: [
-              '午后的风把旧地图掀起一角。沿着苏州河往西找，熟悉的那片绿地还在，纸上写的却是另一个名字。',
-              '上海中山公园，旧时也称兆丰花园。我这才明白，外婆常说的那座花园，就是我每天上学路过的地方。',
-              '名字换过，树荫却一年一年留了下来。',
-            ],
-          },
-          {
-            heading: '桥的来处',
-            caption: '图三　香花桥',
-            paragraphs: [
-              '沿小径拐过一排竹子，水面上忽然多出一道弧线。走近才看清，桥身的石缝里长满细细的青苔。',
-              '一九五八年，香花桥从法华镇迁到了中山公园。① 我在手里的旧地图上，给这座桥画了两个小圈。',
-              '一处标着它的来路，一处标着它的去处。',
-            ],
-            foot: '香花桥原先横跨李漎泾（又名法华浜）。',
-          },
-          {
-            heading: '春天也搬了家',
-            paragraphs: [
-              '再去园里，已经是牡丹开放的时节。桥头有人架起画板，纸上的花瓣被一层层染成淡红。',
-              '我原以为，离开故地的只有那座石桥。后来才读到，园里的牡丹也从法华镇移来。',
-              '花一开，旧日的春天便有了新的住处。',
-            ],
-          },
-          {
-            heading: '重逢',
-            paragraphs: [
-              '傍晚，园子里的人陆续散了。我把明信片重新夹进书里，试着从照片上辨认那条通往河边的小路。',
-              '电话接通了，母亲在那头说：“我在这里等你。”风声和她的话一起，越过了小小的水面。',
-              '隔着几棵树，我看见她向我招手。',
-            ],
-          },
-        ];
-        function comparison(p, src) {
-          const ch = src ? books[0].chapters[p] : agentSamples[p];
-          const paragraphs = src ? ch.body.map(plain) : ch.paragraphs;
-          const printed = paragraphs
-            .map((text) => {
-              let t = escape(text);
-              if (p === 1 || checkPage) t = t.replace('兆丰花园', '<mark>兆丰花园</mark>');
-              return '<p>' + t + '</p>';
-            })
-            .join('');
-          const name = src ? 'PDF 原页 · 第 ' + (p + 1) + ' 页' : 'EPUB · ' + chapterLabel(p);
-          const figure = plate(p, src);
-          return (
-            '<section class="eb-leaf ' +
-            (src ? 'eb-in' : 'eb-out') +
-            '" aria-label="' +
-            name +
-            '"><div class="eb-prooflabel"><b>' +
-            name +
-            '</b>' +
-            (src ? '<span>蓝框为裁切范围</span>' : '<span>可重排</span>') +
-            '</div>' +
-            '<div class="eb-preview"><h4>' +
-            (src ? ch.title : ch.heading) +
-            '</h4>' +
-            figure +
-            '<div class="eb-bodysample' +
-            (src && ch.foot ? ' eb-twocol' : '') +
-            '">' +
-            printed +
-            '</div>' +
-            bookFoot(ch) +
-            '</div></section>'
-          );
-        }
         function proofContent() {
           const b = books[0],
             p = proofPage,
-            from = checkPage ? 0 : p;
+            ch = b.chapters[p];
           const pages = b.chapters
             .map(
-              (ch, i) =>
+              (chapter, i) =>
                 '<option value="' +
                 i +
                 '"' +
                 (p === i ? ' selected' : '') +
-                '>第 ' +
-                (i + 1) +
-                ' 页　' +
-                ch.title +
+                '>' +
+                chapterLabel(i) +
+                '　' +
+                chapter.title +
                 '</option>',
             )
             .join('');
-          const chooser = '<select aria-label="对照书页" data-proof-page="true">' + pages + '</select>';
-          const subtitle = '导入时已自动生成 EPUB。5 章全文、5 幅插图、1 条图注和 1 条脚注均已保留。';
+          const chooser = '<select aria-label="转写章节" data-proof-page="true">' + pages + '</select>';
           const head =
-            panelHeading('转写 Agent · 导入记录', 'ai') +
+            panelHeading('转写 Agent · EPUB 转写结果', 'ai') +
             '<div class="eb-agenttitle"><span>' +
             bookName(b) +
-            '　PDF → EPUB　·　演示</span>' +
+            ' · 示例</span>' +
             chooser +
             '</div>';
-          const mobile =
-            '<div class="eb-switch eb-compare-tabs" role="group" aria-label="对照视图">' +
-            ['source', 'epub']
-              .map((k) =>
-                pil(
-                  'agent-side',
-                  k === 'source' ? 'PDF 原页' : 'EPUB 全文',
-                  k,
-                  'aria-pressed="' + (previewSide === k) + '"',
-                ),
-              )
-              .join('') +
+          const summary =
+            '<div class="eb-transferinfo">全文共 5 章，保留 5 幅插图、1 条图注和 1 条脚注。<br>' +
+            locationSummary() +
+            '　' +
+            link('locations', '查看摘录位置') +
             '</div>';
-          const grid =
-            '<div class="eb-comparison" data-see="' +
-            previewSide +
-            '">' +
-            comparison(from, true) +
-            comparison(p, false) +
-            '</div>';
+          const body = ch.body.map((row) => '<p>' + escape(plain(row)) + '</p>').join('');
+          const chapter =
+            '<section class="eb-leaf eb-out" aria-label="EPUB 正文"><div class="eb-preview"><h4>' +
+            ch.title +
+            '</h4>' +
+            plate(p) +
+            '<div class="eb-bodysample">' +
+            body +
+            '</div>' +
+            bookFoot(ch) +
+            '</div></section>';
           const picture =
-            '<div class="eb-cropped"><div class="eb-prooflabel"><b>原书第 ' +
-            (p + 1) +
-            ' 页 · 裁出的插图</b></div>' +
-            plate(p, false) +
-            '<div class="eb-prooflabel"><span>放在章节标题后，首段正文前。</span>' +
-            (b.chapters[p].caption ? '<span>图注单独保留</span>' : '') +
+            '<div class="eb-cropped"><div class="eb-prooflabel"><b>' +
+            chapterLabel(p) +
+            ' · 裁出的插图</b></div>' +
+            plate(p) +
+            '<div class="eb-prooflabel"><span>章节标题后，首段正文前</span>' +
+            (ch.caption ? '<span>已保留图注</span>' : '') +
             '</div></div>';
           const notes = [
             '明信片上的引文保留了原有标点。',
-            'Agent 对照第 1 页明信片，核对了地名「兆丰花园」。',
-            '正文按先左后右的顺序重排，图注和脚注单独保留。',
-            '插图中的牡丹完整保留，正文仍在图后。',
-            '这句对白与第 1 页相同，两个位置分别保留。',
+            '已核对前后两章中的地名「兆丰花园」。',
+            '双栏正文已按阅读顺序重排，图注和脚注单独保留。',
+            '已裁出牡丹插图，正文仍在图后。',
+            '这句对白与第一章相同，两个位置分别保留。',
           ];
-          const check =
+          const pending = b.locations.some((t) => !t.target);
+          const note =
             '<div class="eb-verdict">' +
-            icon('tick', 15) +
+            icon(pending ? 'book' : 'tick', 15) +
             '<span>' +
-            notes[p] +
-            '</span>' +
-            (p === 1 ? asButton('evidence', checkPage ? '回到第 2 页' : '对照第 1 页') : '') +
-            '</div>';
+            (pending ? '有高亮未能定位。请在「摘录位置」中查看待核对的原句。' : notes[p]) +
+            '</span></div>';
           const buttons =
             '<div class="eb-actions">' +
-            asButton('inspect-picture', inspectPicture ? '返回全文对照' : '查看裁图') +
+            asButton('inspect-picture', inspectPicture ? '返回正文' : '查看插图') +
             pil('cancel', '关闭') +
-            pil('accept-proof', '阅读 EPUB', '', 'class="eb-primary"') +
+            pil('accept-proof', '阅读本章', '', 'class="eb-primary"') +
             '</div>';
-          return (
-            head +
-            '<div class="eb-transferinfo">' +
-            subtitle +
-            '</div>' +
-            (inspectPicture ? picture : mobile + grid) +
-            (inspectPicture ? '' : check) +
-            buttons
-          );
+          return head + summary + (inspectPicture ? picture : chapter + note) + buttons;
         }
         const routes = [
           [
@@ -4410,7 +4505,13 @@
         const selected = () => entry(state.id) || collection[0];
         const currentBook = () => books[state.i];
         const bySpot = (i, a) => collection.find((x) => x.i === i && x.n.refs.includes(a));
-        const firstSpot = (b, p) => Object.keys(b.spots).find((k) => b.spots[k].p === p) || '';
+        const firstSpot = (b, p) =>
+          Object.keys(b.spots).find(
+            (k) =>
+              b.spots[k].p === p &&
+              !b.spots[k].pending &&
+              (!b.locations || b.locations.some((m) => m.id === k && m.target)),
+          ) || '';
         const toLoc = (item, a = '') => {
           const key = item.n.refs.includes(a) ? a : item.n.refs[0] || '';
           return { id: item.n.id, ref: key, i: item.i, p: item.b?.spots[key]?.p || 0, a: key };
@@ -4418,7 +4519,11 @@
         const chapterLabel = (p) => '第' + number(p) + '章';
         function place(b, p, key = '') {
           if (!b) return '';
-          if (b.format === 'PDF') return '第 ' + (p + 1) + ' 页';
+          if (b.inputFormat === 'PDF') {
+            if (key && (!b.spots[key] || b.spots[key].pending)) return '待核对';
+            if (converting()) return chapterLabel(p);
+            return pageName(outputPage(p, key));
+          }
           if (b.format === 'TXT') return '第 ' + (b.spots[key]?.line ?? b.chapters[p].line) + ' 行';
           return b.chapters[p].label || chapterLabel(p);
         }
@@ -4480,9 +4585,8 @@
           compact = root.clientWidth <= 699,
           modal = '',
           opener = null;
-        let proofPage = 1,
-          checkPage = false,
-          previewSide = 'epub',
+        let queuedReading = null,
+          proofPage = 1,
           inspectPicture = false,
           jobStatus = -1,
           jobTimer = 0;
@@ -4563,14 +4667,33 @@
         function readAt(i, a, mode = state.mode, p = undefined) {
           const b = books[i];
           if (!b) return;
+          if (b.inputFormat === 'PDF' && a && (!b.spots[a] || b.spots[a].pending)) {
+            locationsDialog();
+            return;
+          }
           const npage = Number.isInteger(p) ? p : b.spots[a]?.p;
           if (!b.chapters[npage]) return;
           const target = b.spots[a]?.p === npage ? a : firstSpot(b, npage);
-          showReader(i, npage, target, i === 0 && jobStatus >= 0 && jobStatus < 5 ? 'fac' : mode);
+          if (b.inputFormat === 'PDF' && converting()) {
+            queuedReading = { i, p: npage, a: target };
+            popup(
+              'opening',
+              panelHeading('正在生成 EPUB', 'book') +
+                '<p class="eb-info">' +
+                bookName(b) +
+                ' 转写完成后将自动定位到这条摘录。</p><div class="rw-pending" role="status"></div><div class="eb-actions">' +
+                pill('cancel', '暂不打开') +
+                '</div>',
+            );
+            renderJob();
+            return;
+          }
+          showReader(i, npage, target, b.inputFormat === 'PDF' ? 'flow' : mode);
         }
         function openSelected() {
           const { b, i, n } = selected();
           if (b && n.refs.length) readAt(i, n.refs.includes(state.ref) ? state.ref : n.refs[0]);
+          else if (b?.inputFormat === 'PDF') locationsDialog();
         }
         function setDrawer(next) {
           drawer = next && compact;
@@ -4869,6 +4992,12 @@
                   '',
                   'aria-haspopup="dialog" aria-label="展开原文"',
                 )
+              : b?.inputFormat === 'PDF'
+                ? link('locations', '查看位置')
+                : '';
+          const destination =
+            b?.inputFormat === 'PDF'
+              ? '<span class="ws-page-hint" data-note="' + n.id + '">' + notePages(n) + '</span>'
               : '';
           const byline =
             '<div class="ws-author">' +
@@ -4876,6 +5005,7 @@
             '<div class="ws-origin"><span class="ws-cite">' +
             escape(cite) +
             '</span>' +
+            destination +
             expand +
             '</div></div>';
           const trans = n.translation
@@ -4916,6 +5046,230 @@
           listResults();
           measure();
         }
+        function converting() {
+          return jobStatus >= 0 && jobStatus < 5;
+        }
+        function notePages(n) {
+          if (converting()) return '正在生成 EPUB';
+          const b = books[0],
+            pages = [...new Set(n.refs.map((k) => outputPage(b.spots[k].p, k)?.number).filter(Boolean))];
+          const pending = n.sourceIds?.some((id) => !n.refs.includes(id));
+          return (pages.length ? 'EPUB 第 ' + pages.join('、') + ' 页' : '') + (pending ? ' 待核对' : '');
+        }
+        function locationSummary() {
+          const list = books[0].locations,
+            matched = list.filter((t) => t.target).length;
+          return (
+            list.length + ' 处高亮，已定位 ' + matched + ' 处，待核对 ' + (list.length - matched) + ' 处'
+          );
+        }
+        function locationsDialog() {
+          if (converting()) {
+            proofDialog();
+            return;
+          }
+          const b = books[0];
+          const title =
+            panelHeading('摘录位置', 'book') +
+            '<p class="eb-info">' +
+            bookName(b) +
+            ' · ' +
+            b.notes.length +
+            ' 条摘录<br>' +
+            locationSummary() +
+            '</p>';
+          const rows = b.locations
+            .map((m) => {
+              const target = m.target;
+              const ref = target
+                ? '<b data-epub-page="' +
+                  m.id +
+                  '">EPUB ' +
+                  pageName(outputPage(target.p, m.id)) +
+                  '</b><span>' +
+                  chapterLabel(target.p) +
+                  ' · 第 ' +
+                  (target.r + 1) +
+                  ' 段</span>'
+                : '<b>待核对 · ' + m.reason + '</b>';
+              const dot =
+                '<i aria-hidden="true" data-hue="' +
+                m.hue +
+                '"' +
+                (b.hiddenColors.has(m.hue) ? ' data-muted' : '') +
+                '></i>';
+              const hint = b.notes.find((n) => n.sourceIds.includes(m.id))?.hint;
+              const row =
+                dot +
+                '<span>' +
+                escape(m.quote) +
+                (hint ? '<em>' + escape(hint) + '</em>' : '') +
+                '<small>' +
+                ref +
+                '<span>来源第 ' +
+                m.page +
+                ' 页</span></small></span>';
+              return target
+                ? pil('location-jump', row + icon('right', 15), m.id, 'class="eb-location"')
+                : '<div class="eb-location eb-pending">' + row + '</div>';
+            })
+            .join('');
+          popup('locations', title + '<div class="eb-locations">' + rows + '</div>');
+        }
+        function pageName(leaf) {
+          return leaf ? '第 ' + leaf.number + ' 页' : '待核对';
+        }
+        function chapterContent(p, first, end, measure = false) {
+          const ch = books[0].chapters[p];
+          const heading =
+            first === 0
+              ? '<div class="eb-chapter">' +
+                chapterLabel(p) +
+                '</div><h3>' +
+                escape(ch.title) +
+                '</h3>' +
+                plate(p)
+              : '<div class="eb-chapter rw-continuation">' +
+                chapterLabel(p) +
+                ' · ' +
+                escape(ch.title) +
+                '</div>';
+          const body = ch.body
+            .slice(first, end)
+            .map(
+              (row, i) =>
+                '<p data-paragraph="' +
+                (first + i + 1) +
+                '">' +
+                (measure ? escape(plain(row)) : formatWords(row)) +
+                '</p>',
+            )
+            .join('');
+          return (
+            heading +
+            '<div class="eb-prose">' +
+            body +
+            '</div>' +
+            (end === ch.body.length ? bookFoot(ch) : '')
+          );
+        }
+        function readerNote(b, key, measure = false) {
+          const n = bySpot(books.indexOf(b), key)?.n;
+          if (!n || (n.k !== 'k' && n.text === b.spots[key]?.quote)) return '';
+          const refs =
+            n.refs.length > 1
+              ? '<div class="ws-locations" role="group" aria-label="相关原文">' +
+                n.refs
+                  .map((k) =>
+                    pil(
+                      'related',
+                      measure ? '第 9 页' : place(b, b.spots[k].p, k),
+                      k,
+                      'aria-pressed="' + (k === key) + '"',
+                    ),
+                  )
+                  .join('') +
+                '</div>'
+              : '';
+          return (
+            '<div class="ws-note" data-kind="' +
+            n.k +
+            '"' +
+            colorAttrs(b, key) +
+            '><strong>' +
+            shortKind(n.k) +
+            '摘录</strong><span>' +
+            escape(n.text) +
+            '</span>' +
+            refs +
+            '</div>'
+          );
+        }
+        // 按样书实际排版分页。页码是当前字号和窗口的显示结果，书内位置始终跟随原句。
+        let layoutCache = null;
+        function layoutKey() {
+          return [
+            shell.clientWidth,
+            shell.clientHeight,
+            fontSize,
+            reading?.i === 0 && isReading() && reading.max,
+            root.style.getPropertyValue('--rw-width'),
+            root.style.getPropertyValue('--eb-leading'),
+          ].join('/');
+        }
+        function outputLayout() {
+          const key = layoutKey();
+          if (layoutCache?.key === key) return layoutCache;
+          const probe = document.createElement('div'),
+            b = books[0];
+          probe.className =
+            'rw-window rw-measure' + (reading?.i === 0 && isReading() && reading.max ? ' rw-max' : '');
+          probe.inert = true;
+          probe.setAttribute('aria-hidden', 'true');
+          probe.style.setProperty('--ws-reading', fontSize + 'px');
+          probe.innerHTML =
+            '<div class="rw-titlebar"><button class="rw-tool">Aa</button></div><div class="rw-work" data-mode="flow"><div class="rw-reading"><div class="ws-bookdesk"></div></div></div><footer class="rw-foot"><button class="rw-tool">定位摘录</button></footer>';
+          shell.append(probe);
+          const desk = probe.querySelector('.ws-bookdesk'),
+            pages = [],
+            rows = [];
+          try {
+            b.chapters.forEach((ch, p) => {
+              rows[p] = [];
+              for (let first = 0; first < ch.body.length;) {
+                let end = first;
+                while (end < ch.body.length) {
+                  const last = end + 1;
+                  const refs = Object.keys(b.spots).filter(
+                    (k) => b.spots[k].p === p && b.spots[k].r >= first && b.spots[k].r < last,
+                  );
+                  const notes = refs.map((k) => readerNote(b, k, true)).filter(Boolean);
+                  desk.innerHTML =
+                    '<article class="eb-page">' +
+                    chapterContent(p, first, last, true) +
+                    '</article>' +
+                    notes.join('');
+                  const noteHeight = Math.max(
+                    0,
+                    ...Array.from(desk.querySelectorAll('.ws-note'), (el) => el.offsetHeight + 12),
+                  );
+                  if (end > first && desk.firstElementChild.offsetHeight + noteHeight > desk.clientHeight)
+                    break;
+                  end = last;
+                }
+                const leaf = { p, first, end, number: pages.length + 1 };
+                pages.push(leaf);
+                for (let r = first; r < end; r++) rows[p][r] = leaf;
+                first = end;
+              }
+            });
+          } finally {
+            probe.remove();
+          }
+          layoutCache = { key, pages, rows };
+          return layoutCache;
+        }
+        function outputPage(p, key = '', row = 0) {
+          const point = key ? books[0].spots[key] : null;
+          if (key && (!point || point.p !== p || point.pending)) return null;
+          return outputLayout().rows[p]?.[point?.r ?? row];
+        }
+        function activePage() {
+          return outputPage(reading.p, reading.a, reading.row || 0);
+        }
+        function turnLeaf(delta) {
+          if (reading.i !== 0) {
+            turnPage(reading.p + delta);
+            return;
+          }
+          const leaf = outputLayout().pages[activePage().number - 1 + delta];
+          if (!leaf) return;
+          const b = books[0];
+          const key = Object.keys(b.spots).find(
+            (k) => !b.spots[k].pending && outputPage(b.spots[k].p, k) === leaf && bySpot(0, k),
+          );
+          turnPage(leaf.p, key || '', { row: leaf.first });
+        }
         const focusWindow = () => rw.querySelector('[data-act="rw-index"]')?.focus({ preventScroll: true });
         function updateDock() {
           topBar.querySelector('.rw-reopen')?.remove();
@@ -4950,7 +5304,7 @@
         }
         function locateMark(force) {
           const sc = rw.querySelector('.ws-bookdesk'),
-            m = rw.querySelector('mark[aria-current]');
+            m = rw.querySelector('[data-locus][aria-current]');
           if (!isReading() || !sc) return;
           if (force) sc.scrollTop = 0;
           if (!m) return;
@@ -4963,13 +5317,14 @@
         function showReader(i, p, a, mode) {
           const b = books[i];
           if (!b?.chapters[p]) return;
-          const pin = b.spots[a] ? a : firstSpot(b, p);
+          const pin = b.spots[a] && !b.spots[a].pending ? a : firstSpot(b, p);
           const origin = pin || firstSpot(b, 0) || b.notes[0]?.refs[0];
           readerFocus = document.activeElement;
           reading = {
             i,
             p,
             a: pin,
+            row: b.spots[pin]?.r || 0,
             origin,
             mode,
             mini: false,
@@ -5012,6 +5367,7 @@
             restoreFocus?.focus({ preventScroll: true });
           }
           readerFocus = null;
+          refreshPositions();
           measure();
           announce('阅读窗口已关闭。');
         }
@@ -5022,6 +5378,7 @@
           scaleOpen = false;
           drag = null;
           updateDock();
+          refreshPositions();
           if (focus) one('[data-act=rw-restore]')?.focus({ preventScroll: true });
           measure();
           announce('阅读窗口已最小化。');
@@ -5031,7 +5388,7 @@
           reading.mini = false;
           updateDock();
           rw.hidden = false;
-          if (!rw.childElementCount) {
+          if (!rw.childElementCount || reading.i === 0) {
             reader();
           } else {
             rw.style.setProperty('--ws-reading', fontSize + 'px');
@@ -5050,6 +5407,7 @@
             'aria-label',
             reading.max ? '还原阅读窗口' : '放大阅读窗口',
           );
+          refreshPositions();
           positionReader(true);
           measure();
         }
@@ -5057,6 +5415,7 @@
           if (scaleOpen) {
             scaleOpen = false;
             scaleMenu();
+            rw.querySelector('.rw-type')?.focus({ preventScroll: true });
             return;
           }
           if (rwPane) {
@@ -5069,7 +5428,9 @@
           if (!isReading()) return;
           const b = books[reading.i];
           if (!b.chapters[p]) return;
-          const k = b.spots[a]?.p === p ? a : firstSpot(b, p);
+          const k =
+            b.spots[a]?.p === p && !b.spots[a].pending ? a : opts.row !== undefined ? '' : firstSpot(b, p);
+          reading.row = b.spots[k]?.r ?? opts.row ?? 0;
           reading.p = p;
           reading.a = k;
           scaleOpen = false;
@@ -5079,35 +5440,87 @@
           reader();
           focusWindow();
           measure();
-          announce(bookName(b) + place(b, p, k) + '，' + (b.spots[k]?.quote || b.chapters[p].title));
+          announce(
+            bookName(b) +
+              (reading.i === 0 ? pageName(activePage()) : place(b, p, k)) +
+              '，' +
+              (b.spots[k]?.quote || b.chapters[p].title),
+          );
         }
         function followAnchor(key) {
           const spot = books[reading.i]?.spots[key];
-          if (spot) turnPage(spot.p, key);
+          if (spot && !spot.pending) turnPage(spot.p, key);
+          else if (reading.i === 0) locationsDialog();
+        }
+        function formatSpot(k) {
+          const { i, a } = reading,
+            b = books[i],
+            { hue, quote } = b.spots[k],
+            x = bySpot(i, k),
+            yes = k === a;
+          const content = escape(quote);
+          if (b.spots[k].pending || (!x && !yes)) return content;
+          const attrs =
+            ' data-locus="' + k + '" data-hue="' + hue + '"' + (yes ? ' aria-current="location"' : '');
+          if (b.hiddenColors.has(hue)) return '<span' + attrs + '>' + content + '</span>';
+          return (
+            '<mark class="ws-mark" data-kind="' +
+            (x?.n.k || 'q') +
+            '"' +
+            attrs +
+            '><a href="#rw-original" data-act="spot" data-key="' +
+            k +
+            '">' +
+            content +
+            '</a></mark>'
+          );
         }
         function formatWords(row) {
-          return row
-            .map((t) => {
-              if (!Array.isArray(t)) return escape(t);
-              const [k, quote] = t,
-                x = bySpot(reading.i, k),
-                yes = k === reading.a;
-              if (!x && !yes) return escape(quote);
-              return (
-                '<mark class="ws-mark" data-kind="' +
-                (x?.n.k || 'q') +
+          return row.map((t) => (Array.isArray(t) ? formatSpot(t[0]) : escape(t))).join('');
+        }
+        function colorAttrs(b, key) {
+          const hue = b.spots[key]?.hue || '';
+          return ' data-hue="' + hue + '"' + (b.hiddenColors.has(hue) ? ' data-muted' : '');
+        }
+        function colorMenu(b) {
+          if (!b.colors.length) return '';
+          const toggle =
+            b.colors.length > 1 ? link('rw-color-all', b.hiddenColors.size ? '全部显示' : '全部隐藏') : '';
+          const options = b.colors
+            .map(
+              (hue) =>
+                '<label class="cursor-interaction"><i aria-hidden="true" data-hue="' +
+                hue +
+                '"></i>' +
+                inkNames[hue] +
+                '<input type="checkbox" data-color="' +
+                hue +
                 '"' +
-                (yes ? ' aria-current="location"' : '') +
-                '><a href="#rw-original" data-act="spot" data-key="' +
-                k +
-                '" aria-label="' +
-                escape(quote) +
-                '">' +
-                escape(quote) +
-                '</a></mark>'
-              );
-            })
+                (b.hiddenColors.has(hue) ? '' : ' checked') +
+                '></label>',
+            )
             .join('');
+          return (
+            '<div class="rw-colors"><div class="rw-color-head">本书高亮颜色' +
+            toggle +
+            '</div><div class="rw-palette" role="group" aria-label="本书可见的高亮颜色">' +
+            options +
+            '</div></div>'
+          );
+        }
+        function updateColors() {
+          const b = books[reading.i];
+          for (const m of rw.querySelectorAll('[data-locus]')) {
+            const visible = !b.hiddenColors.has(m.dataset.hue);
+            if (m.matches('mark') !== visible) m.outerHTML = formatSpot(m.dataset.locus);
+          }
+          for (const pin of rw.querySelectorAll('.rw-pin,.ws-note'))
+            pin.toggleAttribute('data-muted', b.hiddenColors.has(pin.dataset.hue));
+          for (const field of rw.querySelectorAll('input[data-color]'))
+            field.checked = !b.hiddenColors.has(field.dataset.color);
+          const all = rw.querySelector('[data-act=rw-color-all]');
+          if (all) all.textContent = b.hiddenColors.size ? '全部显示' : '全部隐藏';
+          persistColors();
         }
         function readerTitle() {
           const b = books[reading.i];
@@ -5158,11 +5571,13 @@
             b = books[i],
             ch = b.chapters[p],
             flow = mode === 'flow',
-            pdf = i === 0,
             txt = i === 2 && !flow;
-          const label = place(b, p, a);
+          const label = i === 0 ? pageName(activePage()) : place(b, p, a);
           let chapter = '';
-          if (txt) {
+          if (i === 0) {
+            const leaf = activePage();
+            chapter = chapterContent(p, leaf.first, leaf.end);
+          } else if (txt) {
             chapter = [[ch.title], ...ch.body]
               .map(
                 (r, j) =>
@@ -5179,11 +5594,7 @@
               b.art === 'classic'
                 ? '<span>贾雨村夤缘复旧职</span><span>林黛玉抛父进京都</span>'
                 : escape(ch.title);
-            const art = pdf
-              ? plate(p, false)
-              : i === 1 && !flow
-                ? '<div class="eb-wave">' + icon('boat', 20, 1.4) + '</div>'
-                : '';
+            const art = i === 1 && !flow ? '<div class="eb-wave">' + icon('boat', 20, 1.4) + '</div>' : '';
             chapter =
               '<div class="eb-chapter">' +
               title +
@@ -5191,36 +5602,12 @@
               heading +
               '</h3>' +
               art +
-              '<div class="eb-prose' +
-              (!flow && ch.foot ? ' eb-columns' : '') +
-              '">' +
+              '<div class="eb-prose">' +
               ch.body.map((r) => '<p>' + formatWords(r) + '</p>').join('') +
               '</div>' +
               bookFoot(ch);
           }
-          const n = bySpot(i, a)?.n;
-          const refs =
-            n?.refs.length > 1
-              ? '<div class="ws-locations" role="group" aria-label="相关原文">' +
-                n.refs
-                  .map((k) =>
-                    pil('related', place(b, b.spots[k].p, k), k, 'aria-pressed="' + (k === a) + '"'),
-                  )
-                  .join('') +
-                '</div>'
-              : '';
-          const note =
-            n && (n.k === 'k' || n.text !== b.spots[a]?.quote)
-              ? '<div class="ws-note" data-kind="' +
-                n.k +
-                '"><strong>' +
-                shortKind(n.k) +
-                '摘录</strong><span>' +
-                escape(n.text) +
-                '</span>' +
-                refs +
-                '</div>'
-              : '';
+          const note = readerNote(b, a);
           return (
             '<div class="rw-reading"><div class="ws-bookdesk"><div class="rw-paper"><article class="eb-page' +
             (txt ? ' eb-letter' : b.art === 'classic' ? ' eb-classic' : '') +
@@ -5236,28 +5623,31 @@
         function readerFooter() {
           const { i, p, mode } = reading,
             b = books[i],
-            total = b.chapters.length,
+            total = i === 0 ? outputLayout().pages.length : b.chapters.length,
             flow = mode === 'flow';
-          const busy = i === 0 && jobStatus >= 0 && jobStatus < 5;
+          const current = i === 0 ? activePage().number : p + 1;
           const choices =
-            '<div class="eb-switch" role="group" aria-label="阅读方式">' +
-            pil('mode', i === 0 ? 'PDF 原版' : '原版', 'fac', 'aria-pressed="' + !flow + '"') +
-            pil(
-              'mode',
-              i === 0 ? 'EPUB' : '阅读',
-              'flow',
-              'aria-pressed="' + flow + '"' + (busy ? ' disabled' : ''),
-            ) +
-            '</div>';
+            i === 0
+              ? link('locations', '摘录位置', '', 'aria-label="查看 EPUB 摘录位置"')
+              : '<div class="eb-switch" role="group" aria-label="阅读方式">' +
+                pil('mode', i === 2 ? '原文' : '书籍', 'fac', 'aria-pressed="' + !flow + '"') +
+                pil('mode', '阅读', 'flow', 'aria-pressed="' + flow + '"') +
+                '</div>';
           const pages =
             '<div class="rw-turn">' +
-            small('turn', 'left', '上一页', '-1', 19, p === 0 ? 'disabled' : '') +
-            '<span>' +
-            (p + 1) +
+            small('turn', 'left', '上一页', '-1', 19, current === 1 ? 'disabled' : '') +
+            '<span aria-label="' +
+            (i === 0 ? 'EPUB ' : '') +
+            '第 ' +
+            current +
+            ' 页，共 ' +
+            total +
+            ' 页">' +
+            current +
             ' / ' +
             total +
             '</span>' +
-            small('turn', 'right', '下一页', '1', 19, p === total - 1 ? 'disabled' : '') +
+            small('turn', 'right', '下一页', '1', 19, current === total ? 'disabled' : '') +
             '</div>';
           const pin = pil(
             'rw-locate',
@@ -5285,12 +5675,34 @@
             readingPage() +
             '</div>' +
             readerFooter();
+          rw.dataset.layout = reading.i === 0 ? layoutKey() : '';
           positionReader();
           drawPlates(rw);
           renderPane();
           scaleMenu();
           locateMark(true);
           requestAnimationFrame(() => locateMark(false));
+        }
+        function refreshPositions() {
+          if (isReading() && reading.i === 0 && rw.dataset.layout !== layoutKey()) {
+            rw.querySelector('.rw-reading').outerHTML = readingPage();
+            rw.querySelector('.rw-foot').outerHTML = readerFooter();
+            rw.dataset.layout = layoutKey();
+            drawPlates(rw);
+            if (rwPane !== 'guide') renderPane();
+            scaleMenu();
+            locateMark(true);
+          }
+          const tag = one('.ws-page-hint');
+          if (tag && entry(tag.dataset.note)) tag.textContent = notePages(entry(tag.dataset.note).n);
+          for (const badge of all('[data-epub-page]')) {
+            const key = badge.dataset.epubPage;
+            badge.textContent = 'EPUB ' + pageName(outputPage(books[0].spots[key].p, key));
+          }
+          for (const node of all('[data-citation]')) {
+            const key = node.dataset.citation;
+            node.textContent = place(books[0], books[0].spots[key]?.p, key);
+          }
         }
         function scaleMenu() {
           const el = rw.querySelector('.rw-scale');
@@ -5320,19 +5732,20 @@
             ) +
             '</div>';
           const line =
-            '<div>高亮<div class="eb-switch">' +
+            '<div>高亮样式<div class="eb-switch">' +
             pil('rw-line', '底色', 'fill', 'aria-pressed="' + !styleLine + '"') +
             pil('rw-line', '下划线', 'line', 'aria-pressed="' + styleLine + '"') +
             '</div></div>';
           const b = books[reading.i];
-          const proof = reading.i === 0 ? link('rw-proof', '查看转写对照') : '';
+          const proof = reading.i === 0 ? link('rw-proof', '查看转写结果') : '';
           el.innerHTML =
             size +
             line +
+            colorMenu(b) +
             '<div><span>' +
             b.format +
             ' · ' +
-            place(b, reading.p, reading.a) +
+            (reading.i === 0 ? pageName(activePage()) : place(b, reading.p, reading.a)) +
             '</span>' +
             proof +
             '</div>';
@@ -5350,7 +5763,11 @@
             .map((c, j) =>
               pil(
                 'rw-page',
-                '<span>' + escape(c.title) + '</span><small>' + (i === 2 ? place(b, j) : j + 1) + '</small>',
+                '<span>' +
+                  escape(c.title) +
+                  '</span><small>' +
+                  (i === 2 ? place(b, j) : i === 0 ? outputPage(j).number : j + 1) +
+                  '</small>',
                 String(j),
                 p === j ? 'aria-current="page"' : '',
               ),
@@ -5366,7 +5783,9 @@
                 'rw-jump',
                 '<i class="rw-pin" data-kind="' +
                   n.k +
-                  '"></i><span>' +
+                  '"' +
+                  colorAttrs(b, key) +
+                  '></i><span>' +
                   escape(n.text) +
                   '</span><small>' +
                   place(b, b.spots[key].p, key) +
@@ -5376,7 +5795,7 @@
               ),
             )
             .join('');
-          const proof = i === 0 ? link('rw-proof', '查看转写对照', '', 'data-record="pdf"') : '';
+          const proof = i === 0 ? link('rw-proof', '查看转写结果', '', 'data-record="pdf"') : '';
           return (
             '<div class="rw-panehead">' +
             tabs +
@@ -5428,6 +5847,14 @@
             .filter(([r]) => r[0] === p || i === 3)
             .sort(([u], [v]) => Number(v[3].some((c) => c[0] === a)) - Number(u[3].some((c) => c[0] === a)));
         }
+        function citation(b, key, label, action) {
+          const s = b.spots[key];
+          if (!s || s.pending) return b.locations ? link('locations', '待核对 · ' + escape(label)) : '';
+          const badge = b.locations
+            ? '<span data-citation="' + key + '">' + place(b, s.p, key) + '</span>'
+            : place(b, s.p, key);
+          return link(action, icon('book', 14) + badge + ' · ' + escape(label), key);
+        }
         function guidePanel() {
           const { i, a, p } = reading,
             b = books[i],
@@ -5450,15 +5877,7 @@
               '</p><p class="rw-response">' +
               escape(r[2]) +
               '</p>' +
-              r[3]
-                .map(([key, label]) =>
-                  link(
-                    'rw-jump',
-                    icon('book', 14) + place(b, b.spots[key].p, key) + ' · ' + escape(label),
-                    key,
-                  ),
-                )
-                .join('');
+              r[3].map(([key, label]) => citation(b, key, label, 'rw-jump')).join('');
           }
           const prompts = guideQuestions()
             .filter(([r]) => !pair || pair[1] !== r)
@@ -5547,8 +5966,15 @@
             scaleMenu();
             return;
           }
+          if (act === 'rw-color-all') {
+            const b = books[reading.i];
+            b.hiddenColors = new Set(b.hiddenColors.size ? [] : b.colors);
+            updateColors();
+            announce(b.hiddenColors.size ? '已隐藏本书的全部高亮。' : '已显示本书的全部高亮。');
+            return;
+          }
           if (act === 'mode') {
-            if (k !== reading.mode) {
+            if (reading.i !== 0 && k !== reading.mode) {
               reading.mode = k;
               reader();
               measure();
@@ -5556,7 +5982,7 @@
             return;
           }
           if (act === 'turn') {
-            turnPage(reading.p + j);
+            turnLeaf(j);
             return;
           }
           if (act === 'rw-locate') {
@@ -5596,7 +6022,7 @@
             return;
           }
           if (act === 'rw-page') {
-            turnPage(j);
+            turnPage(j, undefined, reading.i === 0 ? { row: 0 } : {});
             return;
           }
           if (act === 'rw-proof') {
@@ -5616,6 +6042,7 @@
           if (act === 'font') {
             fontSize = Math.max(16, Math.min(24, fontSize + j));
             rw.style.setProperty('--ws-reading', fontSize + 'px');
+            refreshPositions();
             scaleMenu();
             locateMark(false);
             measure();
@@ -5707,6 +6134,10 @@
         function ask() {
           const loc =
             state.screen === 'ai' ? { i: state.i, a: state.a, p: state.p } : toLoc(selected(), state.ref);
+          if (books[loc.i]?.locations && !loc.a) {
+            locationsDialog();
+            return;
+          }
           if (!books[loc.i]) {
             popup(
               'no-source',
@@ -5752,11 +6183,7 @@
             '</div>';
           const messages = dialog
             .map(([q, r]) => {
-              const ref = r[3]
-                .map(([a, h]) =>
-                  link('cite', icon('book', 14) + place(b, b.spots[a].p, a) + ' · ' + escape(h), a),
-                )
-                .join('');
+              const ref = r[3].map(([a, h]) => citation(b, a, h, 'cite')).join('');
               return (
                 '<div class="ws-question">' +
                 escape(q) +
@@ -5952,7 +6379,9 @@
           const origin = plainTitle(f.origin),
             i = books.findIndex((b) => b.name === origin),
             book = books[i];
-          const candidates = book ? Object.keys(book.spots).filter((a) => book.spots[a].quote === text) : [];
+          const candidates = book
+            ? Object.keys(book.spots).filter((a) => book.spots[a].quote === text && !book.spots[a].pending)
+            : [];
           const refs =
             old && old.b && origin === old.b.name
               ? [...old.n.refs]
@@ -5977,6 +6406,7 @@
           let x = old || {};
           Object.assign(x, { n, i: refs.length ? i : -1, b: refs.length ? book : null });
           if (!old) collection.unshift(x);
+          layoutCache = null;
           editId = '';
           draftForm = null;
           notice = '';
@@ -6060,11 +6490,14 @@
           one('.ws-batch-list').scrollTop = y;
         }
         function applyBatch() {
-          const seen = new Set(),
-            remove = [];
-          for (const x of collection) {
+          const kept = new Map(),
+            duplicates = new Map();
+          const picked = collection.filter((x) => activeSelection.has(x.n.id));
+          const added = (x) => x.n.id.startsWith('demo');
+          // 优先保留样书中的记录，避免新增副本排在列表开头时漏掉重复项。
+          picked.sort((a, b) => Number(added(a)) - Number(added(b)));
+          for (const x of picked) {
             const n = x.n;
-            if (!activeSelection.has(n.id)) continue;
             if (batchPreview?.[n.id]) n.k = batchPreview[n.id];
             const label = JSON.stringify([
               n.text,
@@ -6078,14 +6511,21 @@
               n.tags,
               n.meaning || '',
             ]);
-            if (seen.has(label) && n.id.startsWith('demo')) remove.push(x);
-            seen.add(label);
+            if (added(x) && kept.has(label)) duplicates.set(n.id, kept.get(label));
+            else kept.set(label, x);
           }
-          for (const x of remove) collection.splice(collection.indexOf(x), 1);
+          for (const id of duplicates.keys()) {
+            activeSelection.delete(id);
+            collection.splice(
+              collection.findIndex((x) => x.n.id === id),
+              1,
+            );
+          }
+          layoutCache = null;
           batchPreview = null;
-          const x = entry(state.id) || collection[0];
+          const x = duplicates.get(state.id) || entry(state.id) || collection[0];
           navigate('library', { type: '', ...toLoc(x, state.ref), scroll: 0 });
-          announce('已应用分类，合并 ' + remove.length + ' 条重复摘录。');
+          announce('已应用分类，合并 ' + duplicates.size + ' 条重复摘录。');
         }
         function freshQuote() {
           const rows = results().length > 0 ? results() : collection,
@@ -6174,7 +6614,7 @@
             '<div class="ws-muted">阅读</div>' +
             prefs() +
             '<div class="ws-muted">导入与伴读</div><div class="ws-meta"><div class="ws-field">PDF 自动转写为 EPUB' +
-            link('proof', '查看示例对照') +
+            link('proof', '查看转写结果') +
             '</div><div class="ws-field">派蒙（Paimon）<span class="ws-quiet">示例对话</span></div></div></div>';
         }
         function popup(name, markup, focusBtn = 'button') {
@@ -6193,6 +6633,7 @@
           (layer.querySelector(focusBtn) || layer.querySelector('button'))?.focus({ preventScroll: true });
         }
         function dismiss(focus = true) {
+          if (modal === 'opening') queuedReading = null;
           rw.inert = false;
           layer.hidden = true;
           layer.innerHTML = '';
@@ -6203,20 +6644,18 @@
           opener = null;
         }
         function proofDialog(p = 1) {
-          if (jobStatus >= 0 && jobStatus < 5) {
+          if (converting()) {
             popup(
               'waiting',
               panelHeading('转写 Agent', 'ai') +
-                '<p class="eb-info">转写正在进行。完成后可在摘录详情查看对照。</p><div class="eb-actions">' +
+                '<p class="eb-info">转写正在进行。完成后可查看 EPUB 正文。</p><div class="eb-actions">' +
                 pill('cancel', '关闭') +
                 '</div>',
             );
             return;
           }
           proofPage = books[0].chapters[p] ? p : 1;
-          previewSide = 'epub';
           inspectPicture = false;
-          checkPage = false;
           popup('proof', proofContent());
         }
         function importPanel() {
@@ -6229,7 +6668,7 @@
                   '<span>' +
                   b.name +
                   '.' +
-                  b.format.toLowerCase() +
+                  (b.inputFormat || b.format).toLowerCase() +
                   '</span><small>' +
                   (i === 0 ? '自动转写为 EPUB' : b.format) +
                   '</small>' +
@@ -6253,21 +6692,28 @@
           }
           if (jobStatus === 5) {
             const x = state.i === 0 ? state.p : 1;
+            const pending = books[0].locations.filter((m) => !m.target).length;
+            const status = pending ? pending + ' 处待核对' : books[0].locations.length + ' 处高亮已定位';
             job.innerHTML =
               '<span class="ws-tick">' +
-              icon('tick', 16) +
-              '</span><span>《海上旧园》已转写为 EPUB</span>' +
-              link('proof', '查看对照', String(x)) +
+              icon(pending ? 'book' : 'tick', 16) +
+              '</span><span>已生成 EPUB · ' +
+              status +
+              '</span>' +
+              link('locations', '摘录位置') +
+              link('proof', '查看转写结果', String(x)) +
               small('dismiss-job', 'x', '收起导入记录', '', 15);
             return;
           }
           const phase = [
-            '通读 5 页原文',
+            '通读 5 页原文，记录 ' + sourceMarks.length + ' 处高亮',
             '转写全文与章节',
             '裁切 5 幅插图',
-            '核对图注和脚注',
-            '校对原文并生成 EPUB',
+            '核对图注和脚注，生成 EPUB',
+            '逐处核对原句和前后文',
           ][jobStatus];
+          if (modal === 'opening' && one('.rw-pending'))
+            one('.rw-pending').textContent = phase + ' · ' + (jobStatus + 1) + ' / 5';
           job.innerHTML =
             icon('ai', 15) +
             '<span>转写 Agent · ' +
@@ -6281,6 +6727,7 @@
           const b = books[i],
             item = entry(b.selected);
           if (i === 0) {
+            if (reading?.i === 0) closeReader(false);
             clearInterval(jobTimer);
             jobStatus = 0;
           }
@@ -6309,23 +6756,52 @@
           }
           jobTimer = setInterval(() => {
             jobStatus++;
+            if (jobStatus === 5) {
+              matchHighlights(books[0]);
+              layoutCache = null;
+            }
             renderJob();
             if (jobStatus === 5) {
               clearInterval(jobTimer);
-              if (modal === 'waiting') {
+              if (modal === 'opening' && queuedReading) {
+                const { i, p, a } = queuedReading;
+                dismiss(false);
+                readAt(i, a, 'flow', p);
+              } else if (modal === 'waiting') {
                 dismiss(false);
                 proofDialog(state.i === 0 ? state.p : 1);
               }
 
-              if (isReading() && reading.i === 0) reader();
-              else if (reading?.mini && reading.i === 0) rw.innerHTML = '';
               if (state.screen === 'batch' && subset === 0) {
-                batchTip = '自动转写完成，已保留每处高亮的位置。';
+                batchTip = locationSummary();
                 batch();
               }
-              announce('全文转写完成，插图已放回原处。');
+              refreshPositions();
+              announce('全文转写完成。' + locationSummary() + '。');
             }
           }, 680);
+        }
+        function exportLocations(b, n) {
+          if (!b) return '';
+          if (b.inputFormat !== 'PDF') return n.refs.map((k) => place(b, b.spots[k].p, k)).join('、');
+          if (converting()) return '正在生成 EPUB';
+          return (n.sourceIds || n.refs)
+            .map((id) => {
+              const original = b.locations.find((m) => m.id === id);
+              if (!original) return place(b, b.spots[id].p, id);
+              const t = original.target;
+              const dest = t
+                ? 'EPUB ' +
+                  pageName(outputPage(t.p, id)) +
+                  ' · ' +
+                  chapterLabel(t.p) +
+                  '第 ' +
+                  (t.r + 1) +
+                  ' 段'
+                : '待核对';
+              return dest + '（来源第 ' + original.page + ' 页）';
+            })
+            .join('、');
         }
         function exportDialog() {
           const nl = String.fromCharCode(10);
@@ -6335,7 +6811,7 @@
               [
                 n.text,
                 n.speaker ? '—— ' + n.speaker : '',
-                attribution(n) + (b ? '　' + n.refs.map((k) => place(b, b.spots[k].p, k)).join('、') : ''),
+                attribution(n) + (b ? '　' + exportLocations(b, n) : ''),
                 n.translation,
                 n.tags.map((t) => '#' + t).join(' '),
               ]
@@ -6363,6 +6839,19 @@
           if (act !== 'more') closeMenu();
           if (act === 'cancel') {
             dismiss();
+            return;
+          }
+          if (act === 'locations') {
+            scaleOpen = false;
+            if (isReading()) scaleMenu();
+            locationsDialog();
+            return;
+          }
+          if (act === 'location-jump') {
+            if (!books[0].locations.some((t) => t.id === k && t.target)) return;
+            dismiss(false);
+            if (isReading() && reading.i === 0) followAnchor(k);
+            else readAt(0, k, 'flow');
             return;
           }
           if (act === 'side') {
@@ -6554,20 +7043,9 @@
             proofDialog(k === '' ? (state.i === 0 ? state.p : 1) : j);
             return;
           }
-          if (act === 'agent-side') {
-            previewSide = k;
-            popup('proof', proofContent(), '[data-act=agent-side][data-key="' + k + '"]');
-            return;
-          }
           if (act === 'inspect-picture') {
             inspectPicture = !inspectPicture;
-            checkPage = false;
             popup('proof', proofContent(), '[data-act=inspect-picture]');
-            return;
-          }
-          if (act === 'evidence') {
-            checkPage = !checkPage;
-            popup('proof', proofContent(), '[data-act=evidence]');
             return;
           }
           if (act === 'accept-proof') {
@@ -6656,13 +7134,22 @@
         });
         root.addEventListener('change', (e) => {
           const t = e.target;
+          if (t.dataset.color && isReading()) {
+            const b = books[reading.i],
+              hue = t.dataset.color;
+            if (!b.colors.includes(hue)) return;
+            if (t.checked) b.hiddenColors.delete(hue);
+            else b.hiddenColors.add(hue);
+            updateColors();
+            return;
+          }
           if (t.dataset.filter) {
             filterChange({ [t.dataset.filter]: t.value });
             return;
           }
           if (t.dataset.proofPage) {
             proofPage = Number(t.value);
-            checkPage = false;
+            inspectPicture = false;
             popup('proof', proofContent(), '[data-proof-page]');
             return;
           }
@@ -6785,7 +7272,7 @@
           }
           if (isReading() && !drawer && menu.hidden && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
             e.preventDefault();
-            turnPage(reading.p + (e.key === 'ArrowLeft' ? -1 : 1));
+            turnLeaf(e.key === 'ArrowLeft' ? -1 : 1);
           }
         });
         document.addEventListener('keydown', (e) => {
@@ -6796,12 +7283,13 @@
             readerEscape();
           } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
             e.preventDefault();
-            turnPage(reading.p + (e.key === 'ArrowLeft' ? -1 : 1));
+            turnLeaf(e.key === 'ArrowLeft' ? -1 : 1);
           }
         });
 
         render();
         const observer = new ResizeObserver(() => {
+          refreshPositions();
           if (isReading()) positionReader(true);
           const tiny = root.clientWidth <= 699;
           if (tiny !== compact) {
