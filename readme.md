@@ -39,7 +39,7 @@
 
 ### 连接模型
 
-点左下角「设置」或 AI 助手输入框右下的模型按钮，在「服务预设」里选择服务。选预设只会填入表单，不会发送请求。
+点左下角「设置」，直接在「服务预设」里选择服务。AI 助手输入框右下的模型按钮也会打开同一个设置窗口。选预设只会填入表单，不会发送请求。
 
 | 服务预设 | 预填的模型地址 | 还需要填写什么 |
 | --- | --- | --- |
@@ -47,9 +47,9 @@
 | 本地模型 | `http://localhost:11434/v1` | 填入本机已安装的模型名。端口可以修改，服务无需认证时可留空密钥 |
 | 自定义 | 手填 | 填入 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 兼容服务的基址或完整的 `/chat/completions` 地址、模型名和所需密钥 |
 
-![桌面版连接设置中的 OpenAI 预设](docs/assistant-settings.png)
+![桌面版设置中的 OpenAI 预设](docs/assistant-settings.png)
 
-远程服务要求 HTTPS 和密钥。不要在地址中嵌入凭据。修改模型地址不会更改独立的搜索地址。按 Esc 可放弃本次编辑。
+远程服务要求 HTTPS 和密钥。不要在地址中嵌入凭据。修改模型地址不会更改独立的搜索地址。点「取消」或按 Esc 可放弃本次编辑。
 
 点「完成」后，程序通过 [QtKeychain](https://github.com/frankosterfeld/qtkeychain) 把密钥按完整的模型地址存进系统密钥环。重新打开时自动读取，换地址不会沿用原密钥。要删除时切回原地址，清空密钥再点「完成」。系统密钥环不可用时会提示，可选「仅本次使用」。连接配置和历史记录不保存密钥。
 

@@ -21,7 +21,7 @@ QPlainTextEdit *output(Session &session) { return session.window.findChild<QPlai
 
 // On launch the transcript toolbar is hidden. Exercise the actual empty-page menu.
 template<class Respond>
-bool historyFromMenu(Session &s, Respond respond)
+bool sheetFromMenu(Session &s, const QString &item, Respond respond)
 {
     auto *more = s.button("assistantMore");
     if (!more->isVisible() || !more->isEnabled()) return false;
@@ -33,7 +33,7 @@ bool historyFromMenu(Session &s, Respond respond)
         if (!menu) menu = s.window.findChild<QMenu *>();
         if (!menu) return;
         for (auto *action : menu->actions()) {
-            if (!action->isEnabled() || !action->isVisible() || !action->text().startsWith("历史对话"))
+            if (!action->isEnabled() || !action->isVisible() || action->text() != item)
                 continue;
             found = true;
             QTest::mouseClick(menu, Qt::LeftButton, {}, menu->actionGeometry(action).center());
@@ -192,7 +192,7 @@ void AssistantTest::reopenAndDelete()
     s.edit("ai_endpoint")->setText(server.base()+"/other");
     bool blocked = false;
     QVERIFY(!s.button("chatHistory")->isVisible());
-    QVERIFY(historyFromMenu(s, [&](QDialog *sheet) {
+    QVERIFY(sheetFromMenu(s, "历史对话…", [&](QDialog *sheet) {
         auto *preview = sheet->findChild<QPlainTextEdit *>("historyPreview");
         blocked = !s.button("resumeChat")->isEnabled() && preview->toPlainText().contains("第一段问题");
         sheet->reject();
@@ -200,7 +200,7 @@ void AssistantTest::reopenAndDelete()
     }));
     QVERIFY(blocked);
     s.edit("ai_endpoint")->setText(server.base());
-    QVERIFY(historyFromMenu(s, [&](QDialog *) {
+    QVERIFY(sheetFromMenu(s, "历史对话…", [&](QDialog *) {
         s.button("resumeChat")->click();
         return true;
     }));
@@ -313,8 +313,9 @@ void AssistantTest::servicePresets()
         auto *model = s.edit("ai_model");
         auto *key = s.edit("ai_key");
         QVERIFY(address->text().isEmpty());
+        QCOMPARE(s.button("aiSettings")->accessibleName(), "设置");
         QVERIFY(answerSheets(s.window, [&] { s.button("aiSettings")->click(); }, [&](QDialog *sheet) {
-            if (!service->isVisible() ||
+            if (sheet->windowTitle() != "设置" || !sheet->isAncestorOf(service) || !service->isVisible() ||
                 !sheet->rect().contains(service->mapTo(sheet, service->rect().bottomRight())))
                 return false;
             service->setCurrentText("OpenAI");
@@ -341,14 +342,23 @@ void AssistantTest::servicePresets()
     QCOMPARE(service->currentText(), "本地模型");
     QCOMPARE(s.edit("ai_model")->text(), "my-local-model");
     input(s)->setPlainText("未发送的问题");
+    QVERIFY(sheetFromMenu(s, "设置", [&](QDialog *sheet) {
+        if (sheet->windowTitle() != "设置" || !sheet->isAncestorOf(service)) return false;
+        service->setCurrentText("OpenAI");
+        QTest::keyClick(sheet, Qt::Key_Escape);
+        return true;
+    }));
+    QCOMPARE(service->currentText(), "本地模型");
+    QCOMPARE(input(s)->toPlainText(), "未发送的问题");
     QVERIFY(answerSheets(s.window, [&] { s.button("modelButton")->click(); }, [&](QDialog *sheet) {
+        if (sheet->windowTitle() != "设置" || !sheet->isAncestorOf(service)) return false;
         service->setCurrentText("OpenAI");
         s.edit("ai_model")->setText("my-model");
         s.edit("ai_key")->setText("cancelled-sample");
         s.edit("ai_endpoint")->setText("https://other.example.org/v1/chat/completions");
         if (service->currentText() != "自定义" || !s.edit("ai_key")->text().isEmpty()
             || s.edit("ai_model")->text() != "my-model") return false;
-        sheet->reject();
+        s.button("cancelSettings")->click();
         return true;
     }));
     QCOMPARE(service->currentText(), "本地模型");
