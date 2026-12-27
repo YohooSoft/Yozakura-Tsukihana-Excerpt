@@ -704,11 +704,12 @@
         align-items: center;
       }
       #excerpt-workspace .ws-sidehead {
-        height: 48px;
+        height: 46px;
         justify-content: space-between;
-        padding: 0 8px 2px 6px;
+        padding: 0 3px 0 5px;
       }
       #excerpt-workspace .eb-traffic {
+        flex: none;
         gap: 8px;
       }
       #excerpt-workspace .eb-traffic b {
@@ -721,6 +722,119 @@
       }
       #excerpt-workspace .ws-settings {
         margin-top: auto;
+      }
+      #excerpt-workspace .ws-model {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 30px;
+        padding: 3px 5px;
+        border-radius: 8px;
+        color: var(--ws-dim);
+        font-size: 12px;
+      }
+      #excerpt-workspace .ws-model span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #excerpt-workspace .ws-model:hover {
+        background: var(--eb-hover);
+        color: var(--eb-fg);
+      }
+      #excerpt-workspace .ws-settings .ws-model {
+        padding-inline: 12px 7px;
+      }
+      #excerpt-workspace .ws-composebar .ws-model {
+        max-width: min(42%, 206px);
+        margin-left: auto;
+        color: var(--eb-fg);
+        font-size: 13px;
+      }
+      #excerpt-workspace .rw-guide .ws-model {
+        align-self: flex-end;
+        margin-top: 3px;
+      }
+      #excerpt-workspace .ws-connection {
+        display: grid;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      #excerpt-workspace .ws-connection label,
+      #excerpt-workspace .ws-demo-key {
+        display: grid;
+        grid-template-columns: 72px minmax(0, 1fr);
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+      }
+      #excerpt-workspace .ws-connection :is(input, select) {
+        width: 100%;
+        min-height: 36px;
+      }
+      #excerpt-workspace .ws-demo-key > div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #excerpt-workspace .ws-demo-key output {
+        flex: 1;
+        min-width: 0;
+        color: var(--ws-dim);
+      }
+      #excerpt-workspace .ws-demo-key .ws-link {
+        flex: none;
+      }
+      #excerpt-workspace .ws-connection + .ws-report {
+        font-size: 12px;
+        line-height: 1.65;
+        min-height: 20px;
+        margin-top: 15px;
+        color: var(--ws-dim);
+      }
+      #excerpt-workspace .ws-report[role='alert'] {
+        color: light-dark(#b42318, #ffaaa0);
+      }
+      #excerpt-workspace .ws-report[data-ok] {
+        color: var(--eb-green);
+      }
+      #excerpt-workspace .ws-ai-option {
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+      }
+      #excerpt-workspace .ws-ai-option .ws-model {
+        max-width: 64%;
+        color: var(--eb-accent);
+        font-size: 13px;
+      }
+      @container exbook (max-width:460px) {
+        #excerpt-workspace .ws-connection label,
+        #excerpt-workspace .ws-demo-key {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 4px;
+        }
+        #excerpt-workspace .ws-connection {
+          gap: 10px;
+          margin-top: 12px;
+        }
+        #excerpt-workspace .ws-connection + .ws-report {
+          margin-top: 10px;
+        }
+        #excerpt-workspace [data-open='connection'] .eb-actions {
+          margin-top: 12px;
+        }
+      }
+      @media (pointer: coarse) {
+        #excerpt-workspace .ws-model,
+        #excerpt-workspace .ws-connection :is(input, select, button),
+        #excerpt-workspace [data-open='connection'] .eb-actions button {
+          min-height: 44px;
+        }
       }
       #excerpt-workspace .ws-sidebar button[data-act='go'] {
         display: flex;
@@ -750,66 +864,158 @@
         container: exbody / inline-size;
       }
       #excerpt-workspace .ws-top {
-        padding: 8px 13px 8px 16px;
-        min-height: 57px;
-        gap: 9px;
+        position: relative;
+        padding: 5px 12px 5px 14px;
+        height: 56px;
+        gap: 10px;
         flex: none;
       }
-      #excerpt-workspace .ws-top h2 {
-        font: 650 15px/1.42 var(--eb-ui);
+      #excerpt-workspace .ws-heading {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        white-space: nowrap;
+      }
+      #excerpt-workspace .ws-heading h2 {
+        font: 650 14px/18px var(--eb-ui);
+        color: var(--ws-strong);
+      }
+      #excerpt-workspace .ws-count {
+        color: var(--ws-dim);
+        font: 400 11.5px/15px var(--eb-ui);
+        font-variant-numeric: tabular-nums;
+      }
+      #excerpt-workspace .ws-commands {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
         flex: 1;
-        margin: 0 7px;
         min-width: 0;
-        color: var(--ws-strong);
-        overflow-wrap: anywhere;
+        container: wsactions / inline-size;
       }
-      #excerpt-workspace .ws-history,
-      #excerpt-workspace .ws-circle,
-      #excerpt-workspace .ws-pill {
+      #excerpt-workspace :is(.ws-cluster, .ws-circle) {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        position: relative;
+        isolation: isolate;
+        border-radius: 24px;
+        color: var(--ws-strong);
+      }
+      #excerpt-workspace :is(.ws-cluster, .ws-circle)::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        pointer-events: none;
+        top: 50%;
+        left: 50%;
+        width: 100%;
+        transform: translate(-50%, -50%);
+        box-sizing: border-box;
+        height: 34px;
+        border-radius: inherit;
+        border: 1px solid light-dark(#16172214, #ffffff20);
+        background: linear-gradient(
+          light-dark(#fdfdfe, #414245),
+          light-dark(#f1f1f3, #36373a) 57%,
+          light-dark(#f8f8f9, #393a3e)
+        );
         box-shadow:
-          0 1px 4px var(--ws-shadow),
-          0 1px 2px var(--eb-shadow);
-        border: 1px solid var(--ws-line);
-        border-radius: 28px;
-        background: var(--eb-bg);
-        color: var(--ws-strong);
-      }
-      #excerpt-workspace .ws-sidehead .ws-circle {
-        background: var(--eb-side);
-        border-color: color-mix(in srgb, var(--eb-edge) 45%, var(--eb-side));
+          inset 0 1px 1px light-dark(#fffe, #ffffff0e),
+          0 1px 3px light-dark(#1519290e, #0003);
       }
       #excerpt-workspace .ws-circle,
-      #excerpt-workspace .ws-history button {
+      #excerpt-workspace .ws-cluster button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 34px;
-        height: 34px;
         flex: none;
+        width: 36px;
+        height: 34px;
+        border-radius: 22px;
+        color: var(--ws-strong);
+      }
+      #excerpt-workspace .ws-circle {
+        width: 34px;
         border-radius: 50%;
       }
-      #excerpt-workspace .ws-history button {
-        width: 39px;
-        height: 31px;
-        border-radius: 20px;
+      #excerpt-workspace .ws-circle::before {
+        width: 34px;
+        border-radius: 50%;
+        border-color: light-dark(#191d291f, #ffffff35);
+        box-shadow:
+          inset 0 1px 1px light-dark(#fff, #ffffff17),
+          0 1px 3px light-dark(#171a241e, #0006);
+      }
+      #excerpt-workspace .ws-commands .ws-text-action {
+        width: auto;
+        padding: 0 12px;
+        min-width: 50px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      #excerpt-workspace .ws-files {
+        padding-inline: 2px;
+      }
+      #excerpt-workspace .ws-cluster button:focus-visible {
+        outline-offset: -1px;
       }
       #excerpt-workspace .ws-history button:disabled {
-        opacity: 0.52;
+        opacity: 0.4;
       }
       #excerpt-workspace .ws-top .ws-open-side,
-      #excerpt-workspace .ws-window .ws-top .eb-traffic {
+      #excerpt-workspace .ws-top .eb-traffic {
         display: none;
       }
       #excerpt-workspace .ws-hide .ws-sidebar {
         display: none;
       }
-      #excerpt-workspace .ws-hide .ws-open-side,
-      #excerpt-workspace .ws-hide .ws-top .eb-traffic {
+      #excerpt-workspace :is(.ws-hide, .ws-mini) .ws-top :is(.ws-open-side, .eb-traffic) {
         display: inline-flex;
       }
       #excerpt-workspace .ws-top .eb-traffic {
-        margin: 0 4px 0 3px;
+        margin: 0 6px 0 4px;
       }
+      /* 按标题和导航占位后剩下的宽度收纳命令。 */
+      #excerpt-workspace .ws-commands .ws-tool svg + svg {
+        display: none;
+      }
+      @container wsactions (max-width:283px) {
+        #excerpt-workspace .ws-files {
+          display: none;
+        }
+        #excerpt-workspace .ws-files + .ws-tools [data-act='more'] svg:first-child {
+          display: none;
+        }
+        #excerpt-workspace .ws-files + .ws-tools [data-act='more'] svg + svg {
+          display: block;
+        }
+      }
+      @media (pointer: coarse) {
+        @container wsactions (max-width:309px) {
+          #excerpt-workspace .ws-commands .ws-text-action {
+            padding-inline: 8px;
+            min-width: 44px;
+          }
+        }
+      }
+      @container wsactions (max-width:139px) {
+        #excerpt-workspace .ws-files + .ws-tools [data-act='add'] {
+          display: none;
+        }
+      }
+      @container wsactions (max-width:89px) {
+        #excerpt-workspace .ws-tools:only-child :is([data-act='add'], [data-act='reset-ai']) {
+          display: none;
+        }
+        #excerpt-workspace .ws-tools:only-child::before {
+          width: 34px;
+        }
+      }
+
       #excerpt-workspace .ws-main {
         display: flex;
         flex: 1;
@@ -825,7 +1031,9 @@
         font: 400 12px/1.4 var(--eb-ui);
         min-height: 27px;
         padding: 4px 12px;
-        border-color: var(--ws-line);
+        border: 1px solid var(--ws-line);
+        border-radius: 28px;
+        color: var(--ws-strong);
         background: var(--ws-auto);
         white-space: nowrap;
         box-shadow:
@@ -837,14 +1045,11 @@
         background: var(--ws-blue);
         border-color: var(--ws-blue);
       }
-      #excerpt-workspace :is(.ws-pill, .ws-circle, .ws-history button):hover:not(:disabled) {
+      #excerpt-workspace .ws-pill:hover:not(:disabled) {
         background: color-mix(in srgb, var(--eb-fg) 6%, var(--eb-bg));
       }
       #excerpt-workspace .ws-primary:hover:not(:disabled) {
         background: color-mix(in srgb, var(--ws-blue) 87%, var(--ws-strong));
-      }
-      #excerpt-workspace .ws-sidehead .ws-circle:hover {
-        background: var(--eb-hover);
       }
       #excerpt-workspace button.ws-link {
         display: inline-flex;
@@ -868,7 +1073,7 @@
         position: absolute;
         z-index: 4;
         right: 13px;
-        top: 52px;
+        top: calc(100% - 3px);
         width: 185px;
         padding: 5px;
         background: var(--eb-menu);
@@ -886,9 +1091,46 @@
         border-radius: 8px;
         font-size: 13px;
       }
-      #excerpt-workspace .ws-menu button:hover {
+      #excerpt-workspace .ws-menu hr {
+        height: 1px;
+        width: calc(100% - 20px);
+        margin: 4px 10px;
+        border: 0;
+        background: var(--eb-line);
+      }
+      #excerpt-workspace .ws-menu button:hover:not(:disabled) {
         background: var(--ws-select);
         color: var(--ws-tag);
+      }
+      #excerpt-workspace .ws-menu[data-panel='display'] {
+        width: min(335px, calc(100% - 24px));
+        right: 12px;
+        padding: 12px 16px 9px;
+      }
+      #excerpt-workspace .ws-menu .ws-section-title {
+        gap: 8px;
+        margin-bottom: 3px;
+      }
+      #excerpt-workspace .ws-menu .ws-section-title h3 {
+        font-size: 14px;
+      }
+      #excerpt-workspace .ws-menu .ws-section-title button {
+        color: var(--ws-tag);
+        font-size: 12px;
+        width: auto;
+        padding: 3px;
+      }
+      #excerpt-workspace .ws-commands [aria-expanded='true'] {
+        background: var(--eb-hover);
+        color: var(--ws-tag);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        #excerpt-workspace .ws-cluster button:hover:not(:disabled) {
+          background: var(--eb-hover);
+        }
+        #excerpt-workspace button:is(.ws-cluster, .ws-circle):hover::before {
+          filter: brightness(0.94);
+        }
       }
       #excerpt-workspace .ws-scrim {
         position: absolute;
@@ -1049,7 +1291,7 @@
         display: flex;
         flex: 1;
         flex-direction: column;
-        padding: 16px var(--ws-pad) clamp(23px, 5.35cqi, 46px);
+        padding: 8px var(--ws-pad) 23px;
         min-width: 0;
       }
       #excerpt-workspace .ws-searchrow {
@@ -1064,12 +1306,11 @@
         align-items: center;
         gap: 10px;
         border: 1px solid var(--eb-line);
-        border-bottom-color: var(--ws-bar);
-        border-top-color: transparent;
         border-radius: 20px;
-        min-height: 30px;
-        padding: 0 7px 0 6px;
+        min-height: 32px;
+        padding: 0 8px 0 10px;
         color: var(--ws-dim);
+        background: color-mix(in srgb, var(--eb-side) 53%, var(--eb-bg));
         min-width: 0;
       }
       #excerpt-workspace .ws-search:focus-within {
@@ -1077,12 +1318,12 @@
         box-shadow: 0 0 0 2px color-mix(in srgb, var(--eb-accent) 17%, transparent);
       }
       #excerpt-workspace .ws-search input {
-        height: 28px;
+        height: 30px;
         background: transparent;
         border: 0;
         border-radius: 10px;
         flex: 1;
-        font: 400 12px/1.4 var(--eb-ui);
+        font: 400 13px/1.4 var(--eb-ui);
         padding: 2px 3px;
         color: var(--eb-fg);
       }
@@ -1330,19 +1571,6 @@
         background: linear-gradient(transparent 84%, var(--eb-flash) 84%);
         border-radius: 0;
         box-shadow: none;
-      }
-      #excerpt-workspace .ws-bottom {
-        display: flex;
-        gap: clamp(10px, 2.2cqi, 19px);
-        padding: 18px 0 1px 1px;
-        align-items: center;
-        flex-wrap: wrap;
-      }
-      #excerpt-workspace .ws-count {
-        font-size: 12px;
-        margin-left: auto;
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
       }
       #excerpt-workspace .ws-empty {
         min-height: 350px;
@@ -1630,9 +1858,9 @@
         gap: 7px;
         font-size: 13px;
         color: var(--ws-dim);
-        flex-wrap: wrap;
       }
       #excerpt-workspace .ws-composebar .ws-send {
+        flex: none;
         color: var(--eb-white);
         background: var(--ws-blue);
         border-radius: 50%;
@@ -1647,10 +1875,12 @@
         background: var(--ws-bar);
       }
       #excerpt-workspace .ws-composebar .ws-link {
+        flex: none;
         color: var(--eb-fg);
         font-size: 12px;
       }
       #excerpt-workspace .ws-composebar .ws-muted {
+        flex: none;
         font-size: 12px;
       }
       #excerpt-workspace .ws-subpage {
@@ -1726,6 +1956,27 @@
       }
       #excerpt-workspace .ws-field select {
         min-width: 92px;
+      }
+      #excerpt-workspace .ws-display .ws-field {
+        display: grid;
+        grid-template-columns: minmax(86px, 1fr) minmax(74px, 1.3fr) 46px;
+        gap: 8px;
+      }
+      #excerpt-workspace .ws-display input[type='range'] {
+        width: 100%;
+        max-width: none;
+        accent-color: var(--ws-blue);
+        border: 0;
+        background: none;
+        padding: 0;
+        height: 26px;
+      }
+      #excerpt-workspace .ws-display output {
+        font-size: 12px;
+        white-space: nowrap;
+        color: var(--ws-dim);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
       }
       #excerpt-workspace .ws-buttonrow {
         display: flex;
@@ -1862,7 +2113,7 @@
           padding-left: 11px;
         }
         #excerpt-workspace .ws-sidehead {
-          padding-inline: 8px;
+          padding-inline: 7px 4px;
         }
       }
       @container exbook (max-width:699px) {
@@ -1875,17 +2126,6 @@
         #excerpt-workspace .ws-window {
           min-height: 632px;
           border-radius: 18px;
-        }
-        #excerpt-workspace .ws-top .ws-open-side,
-        #excerpt-workspace .ws-top .eb-traffic {
-          display: inline-flex;
-        }
-        #excerpt-workspace .ws-top h2 {
-          margin: 0 2px;
-        }
-        #excerpt-workspace .ws-top {
-          padding-inline: 14px;
-          gap: 8px;
         }
       }
       @container exbody (max-width:690px) {
@@ -1916,7 +2156,7 @@
           --ws-pad: clamp(16px, 5.8cqi, 27px);
         }
         #excerpt-workspace .ws-library {
-          padding-top: 13px;
+          padding-top: 6px;
         }
         #excerpt-workspace .ws-results {
           height: auto;
@@ -1929,10 +2169,6 @@
         #excerpt-workspace .ws-detail {
           padding: 0;
           align-self: stretch;
-        }
-        #excerpt-workspace .ws-bottom {
-          padding-top: 22px;
-          gap: 14px;
         }
         #excerpt-workspace .ws-searchrow {
           gap: 10px;
@@ -1961,9 +2197,6 @@
         }
         #excerpt-workspace .ws-bookdesk .eb-page .eb-prose {
           line-height: 1.98;
-        }
-        #excerpt-workspace .ws-history button {
-          width: 32px;
         }
         #excerpt-workspace .ws-convo {
           max-height: 515px;
@@ -1994,37 +2227,6 @@
         }
       }
       @container exbook (max-width:505px) {
-        #excerpt-workspace .ws-window .ws-top .eb-traffic {
-          display: none;
-        }
-        #excerpt-workspace .ws-top {
-          gap: 7px;
-          padding-inline: 12px;
-        }
-        #excerpt-workspace .ws-top h2 {
-          font-size: 14px;
-          margin: 0 2px;
-        }
-        #excerpt-workspace .ws-top .ws-circle {
-          width: 32px;
-          height: 32px;
-        }
-        #excerpt-workspace .ws-top .ws-history button {
-          width: 28px;
-          height: 29px;
-        }
-        #excerpt-workspace .ws-top .ws-history svg {
-          width: 18px;
-        }
-        #excerpt-workspace .ws-top:has(.ws-prev:disabled):has(.ws-next:disabled) .ws-history {
-          display: none;
-        }
-        #excerpt-workspace .ws-top:has(.ws-prev:disabled):has(.ws-next:disabled) .eb-traffic {
-          display: flex;
-        }
-        #excerpt-workspace .ws-top:has(.ws-prev:disabled):has(.ws-next:disabled) h2 {
-          margin-left: 7px;
-        }
         #excerpt-workspace .eb-panel {
           padding: 16px;
         }
@@ -2055,28 +2257,6 @@
         }
       }
       @container exbook (max-width:374px) {
-        #excerpt-workspace .ws-top h2 span {
-          display: none;
-        }
-        #excerpt-workspace .ws-top {
-          gap: 5px;
-          padding-inline: 10px;
-        }
-        #excerpt-workspace .ws-top .ws-history button {
-          width: 26px;
-        }
-        #excerpt-workspace .ws-top .ws-next:disabled {
-          display: none;
-        }
-        #excerpt-workspace .ws-top h2 {
-          font-size: 13px;
-        }
-        #excerpt-workspace .ws-top svg {
-          max-width: 18px;
-        }
-        #excerpt-workspace .ws-bottom {
-          gap: 11px;
-        }
         #excerpt-workspace .ws-searchrow {
           gap: 6px;
         }
@@ -2115,9 +2295,6 @@
         #excerpt-workspace .ws-search input {
           height: 40px;
         }
-        #excerpt-workspace .ws-sidehead {
-          height: 53px;
-        }
         #excerpt-workspace
           :is(
             .ws-filter,
@@ -2136,23 +2313,8 @@
           min-height: 44px;
           min-width: 44px;
         }
-        #excerpt-workspace .ws-top .ws-circle,
-        #excerpt-workspace .ws-sidehead .ws-circle,
-        #excerpt-workspace .ws-top .ws-history button {
-          width: 44px;
+        #excerpt-workspace .ws-display input[type='range'] {
           height: 44px;
-        }
-        #excerpt-workspace .ws-top .ws-history button:disabled {
-          display: none;
-        }
-        #excerpt-workspace .ws-top .ws-history:not(:has(button:enabled)) {
-          display: none;
-        }
-        #excerpt-workspace .ws-bottom {
-          gap: 8px;
-        }
-        #excerpt-workspace .ws-menu {
-          top: 58px;
         }
         #excerpt-workspace .ws-note .ws-locations {
           margin-left: auto;
@@ -2184,7 +2346,7 @@
         position: absolute;
         z-index: 8;
         inset: auto;
-        width: min(860px, var(--rw-width, 79cqi));
+        width: var(--rw-width, min(860px, 79cqi));
         height: calc(100% - 61px);
         max-height: 765px;
         background: var(--rw-surface);
@@ -2243,19 +2405,14 @@
         color: var(--ws-dim);
       }
       #excerpt-workspace .ws-top .rw-reopen {
-        background: var(--ws-select);
-        display: inline-flex;
-        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
         gap: 3px;
         font-weight: 480;
         font-size: 12px;
         color: var(--ws-tag);
-        padding: 6px 9px;
-        border-radius: 18px;
-        min-height: 31px;
-      }
-      #excerpt-workspace .ws-top .rw-reopen:hover {
-        background: var(--eb-hover);
+        padding: 0 9px;
+        min-height: 34px;
       }
       #excerpt-workspace .rw-titlebar {
         position: relative;
@@ -2347,12 +2504,19 @@
           sans-serif;
         letter-spacing: -0.04em;
       }
-      #excerpt-workspace .rw-tool:hover:not(:disabled),
-      #excerpt-workspace .rw-tool[aria-pressed='true'] {
+      #excerpt-workspace .rw-tool:not(.ws-circle):is(:hover:not(:disabled), [aria-pressed='true']) {
         background: var(--eb-hover);
       }
       #excerpt-workspace .rw-tool[aria-pressed='true'] {
         color: var(--rw-accent);
+      }
+      #excerpt-workspace .rw-titlebar .ws-circle {
+        border-radius: 50%;
+        padding: 0;
+      }
+      #excerpt-workspace .rw-titlebar .ws-circle[aria-pressed='true']::before {
+        background: color-mix(in srgb, var(--rw-accent) 10%, var(--rw-title));
+        border-color: color-mix(in srgb, var(--rw-accent) 33%, var(--rw-title));
       }
       #excerpt-workspace .rw-work {
         position: relative;
@@ -2852,16 +3016,6 @@
           gap: 7px;
           font-size: 13px;
         }
-        #excerpt-workspace .ws-sidehead {
-          padding: 0 4px;
-        }
-        #excerpt-workspace .ws-sidebar .eb-traffic {
-          gap: 6px;
-        }
-        #excerpt-workspace .ws-sidebar .eb-traffic b {
-          height: 12px;
-          width: 12px;
-        }
         #excerpt-workspace .ws-body .ws-library {
           padding-inline: 16px;
         }
@@ -2881,7 +3035,7 @@
           padding-top: 8px;
         }
         #excerpt-workspace .ws-main .ws-detail h3 {
-          font-size: 19px;
+          font-size: calc(var(--ws-quote) - 1px);
         }
         #excerpt-workspace .ws-main .ws-result {
           padding-right: 3px;
@@ -2889,52 +3043,39 @@
       }
       @container exbook (max-width:880px) {
         #excerpt-workspace .rw-window {
-          width: 83cqi;
+          width: var(--rw-width, 83cqi);
           height: calc(100% - 50px);
         }
       }
       @container exbook (max-width:699px) {
         #excerpt-workspace .rw-window {
-          width: 93cqi;
+          width: var(--rw-width, 93cqi);
           height: calc(100% - 40px);
-        }
-        #excerpt-workspace .ws-top .rw-reopen span {
-          display: none;
         }
       }
       @container exbook (max-width:505px) {
-        #excerpt-workspace .ws-window .ws-top .eb-traffic {
+        #excerpt-workspace .ws-compose .ws-composebar {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          gap: 2px 7px;
+        }
+        #excerpt-workspace .ws-composebar [data-act='context'] {
+          grid-column: 1 / -1;
+          justify-content: start;
+          white-space: normal;
+          text-align: left;
+        }
+        #excerpt-workspace .ws-composebar .ws-gap {
           display: none;
         }
-        #excerpt-workspace
-          .ws-window
-          .ws-top:has(.ws-history:not(:has(button:enabled))):not(:has(.rw-reopen))
-          .eb-traffic {
-          display: flex;
+        #excerpt-workspace .ws-composebar .ws-model {
+          max-width: 100%;
         }
-        #excerpt-workspace .ws-window .ws-top:has(.rw-reopen) .eb-traffic {
-          display: none;
-        }
-        #excerpt-workspace .ws-top:has(.rw-reopen) h2 span {
-          display: none;
-        }
-        #excerpt-workspace .ws-window .ws-top:has(.rw-reopen) [data-act='add'] {
-          display: none;
-        }
-        #excerpt-workspace .ws-top h2 {
-          white-space: nowrap;
-        }
-        #excerpt-workspace .ws-body .ws-top:has(button[data-act='reset-ai']) h2 {
-          font-size: 13px;
-        }
-        #excerpt-workspace .ws-main .ws-composebar .ws-send {
-          margin-left: auto;
-        }
-        #excerpt-workspace .ws-main .ws-composebar .ws-muted {
-          display: none;
+        #excerpt-workspace .ws-composebar .ws-send {
+          margin-left: 0;
         }
         #excerpt-workspace .rw-window {
-          width: calc(100% - 16px);
+          width: clamp(min(296px, 100% - 16px), var(--rw-width, 100% - 16px), 100% - 16px);
           height: calc(100% - 31px);
           max-height: none;
           border-radius: 15px;
@@ -3130,19 +3271,98 @@
             font-size: 11px;
           }
         }
-        @container exbook (max-width:404px) {
-          #excerpt-workspace .ws-window .ws-top:has(.ws-history button:enabled) .eb-traffic {
-            display: none;
-          }
-          #excerpt-workspace .ws-top:has(.ws-prev:enabled):has(.ws-next:enabled) .ws-next {
-            display: none;
-          }
-          #excerpt-workspace .ws-top:has(.rw-reopen) button[data-act='reset-ai'] {
-            display: none;
-          }
-          #excerpt-workspace .ws-top h2 {
-            font-size: 13px;
-          }
+      }
+      @media (pointer: coarse) {
+        #excerpt-workspace .ws-sidehead .ws-circle,
+        #excerpt-workspace .ws-top .ws-circle,
+        #excerpt-workspace .ws-cluster button {
+          width: 44px;
+          height: 44px;
+        }
+
+        #excerpt-workspace .ws-top .ws-cluster button[aria-expanded='true'] {
+          background: none;
+        }
+      }
+      @container exbody (max-width:690px) {
+        #excerpt-workspace .ws-top .rw-reopen span {
+          display: none;
+        }
+        #excerpt-workspace .ws-top .rw-reopen::before {
+          width: 34px;
+        }
+      }
+      #excerpt-workspace .ws-mini .ws-history button:disabled,
+      #excerpt-workspace .ws-mini .ws-history:not(:has(button:enabled)) {
+        display: none;
+      }
+      #excerpt-workspace .ws-mini .ws-history:has(button:disabled)::before {
+        width: 34px;
+      }
+      @container exbook (max-width:562px) {
+        #excerpt-workspace .ws-top {
+          gap: 7px;
+          padding-inline: 12px;
+        }
+        #excerpt-workspace .ws-sidehead {
+          padding-left: 5px;
+        }
+        #excerpt-workspace .ws-top:has(.ws-history button:enabled) .eb-traffic {
+          margin-right: 3px;
+        }
+      }
+      @container exbody (max-width:460px) {
+        #excerpt-workspace .ws-heading h2 span {
+          display: none;
+        }
+        #excerpt-workspace .ws-top:has(.rw-reopen) .eb-traffic {
+          margin-right: 3px;
+        }
+      }
+      @container exbody (max-width:430px) {
+        #excerpt-workspace .ws-top:has(.rw-reopen):has(.ws-prev:enabled) .ws-next {
+          display: none;
+        }
+        #excerpt-workspace .ws-top:has(.rw-reopen):has(.ws-prev:enabled) .ws-history::before {
+          width: 34px;
+        }
+      }
+      @container exbody (max-width:385px) {
+        #excerpt-workspace .ws-top:has(.rw-reopen):has(.ws-history button:enabled) .eb-traffic,
+        #excerpt-workspace .ws-top:has(.ws-prev:enabled):has(.ws-next:enabled) .eb-traffic {
+          display: none;
+        }
+      }
+      @container exbook (max-width:361px) {
+        #excerpt-workspace .ws-top {
+          gap: 6px;
+          padding-inline: 10px;
+        }
+        #excerpt-workspace .ws-sidehead {
+          padding-left: 3px;
+        }
+      }
+      @container exbook (max-width:318px) {
+        #excerpt-workspace .ws-top {
+          gap: 4px;
+          padding-inline: 8px;
+        }
+        #excerpt-workspace .ws-sidehead {
+          padding-left: 1px;
+        }
+        #excerpt-workspace .ws-top:has(.ws-history button:enabled) .eb-traffic,
+        #excerpt-workspace .ws-top:has(.rw-reopen) .eb-traffic {
+          margin-right: 0;
+        }
+      }
+      @container exbody (max-width:360px) {
+        #excerpt-workspace .ws-display .ws-field {
+          grid-template-columns: 1fr auto;
+          gap: 0 8px;
+        }
+        #excerpt-workspace .ws-display input[type='range'] {
+          grid-row: 2;
+          grid-column: 1 / -1;
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -3156,14 +3376,22 @@
     <noscript>请启用 JavaScript 体验摘录阅读窗。</noscript>
     <div id="excerpt-workspace" lang="zh-CN" aria-label="摘录">
       <div class="ws-window">
-        <aside class="ws-sidebar" aria-label="导航">
+        <aside id="ws-sidebar" class="ws-sidebar" aria-label="导航">
           <div class="ws-sidehead">
             <span class="eb-traffic" aria-hidden="true">
               <b></b>
               <b></b>
               <b></b>
             </span>
-            <button type="button" data-act="side" class="ws-circle" aria-label="收起侧栏"></button>
+            <button
+              type="button"
+              data-act="side"
+              class="ws-circle"
+              aria-label="收起侧栏"
+              aria-expanded="true"
+              aria-controls="ws-sidebar"
+              data-tooltip="收起侧栏"
+            ></button>
           </div>
           <nav aria-label="摘录功能"></nav>
           <div class="ws-settings"></div>
@@ -3173,7 +3401,7 @@
           <header class="ws-top"></header>
           <div class="ws-job" role="status" hidden></div>
           <div class="ws-main"></div>
-          <div class="ws-menu" hidden></div>
+          <div id="ws-options" class="ws-menu" role="group" hidden></div>
         </div>
         <section class="rw-window" role="dialog" aria-modal="false" aria-label="阅读窗口" hidden></section>
         <div class="eb-layer" hidden></div>
@@ -3205,7 +3433,16 @@
         const isReading = () => !!reading && !reading.mini;
         const icons = {
           add: '<path d="M4.5 12h15M12 4.5v15"/>',
-          sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
+          sidebar:
+            '<rect x="2" y="4" width="20" height="16" rx="3.5"/><path d="M9 4v16M5.3 8h.6m-.6 4h.6m-.6 4h.6"/>',
+          compose:
+            '<path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M9 15l.7-3L19 2.7a1.6 1.6 0 0 1 2.3 2.3L12 14.3z"/>',
+          overflow: '<path d="m4 5 7 7-7 7m9-14 7 7-7 7"/>',
+          import: '<path d="M12 2v13m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
+          export:
+            '<path d="M12 15V2m-5 5 5-5 5 5M7 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>',
+          sliders:
+            '<path d="M3 7h10m6 0h2M3 17h3m6 0h9"/><circle cx="16" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
           left: '<path d="m14.8 5.6-6.4 6.4 6.4 6.4"/>',
           right: '<path d="m9.2 5.6 6.4 6.4-6.4 6.4"/>',
           down: '<path d="m5.7 9 6.3 6.2L18.3 9"/>',
@@ -4615,10 +4852,91 @@
           const list = one('.ws-results');
           if (list) state.scroll = list.scrollTop;
         };
-        const closeMenu = () => {
-          menu.hidden = true;
-          one('[data-act="more"]')?.setAttribute('aria-expanded', 'false');
+        const displayOptions = {
+          ratio: { label: '摘录列表宽度', min: 32, max: 45, initial: 39, unit: '%', css: '--ws-list' },
+          quote: { label: '摘录字号', min: 18, max: 24, initial: 20, unit: 'px', css: '--ws-quote' },
+          windowWidth: { label: '阅读窗宽度', min: 67, max: 93, initial: 79, unit: '%', css: '--rw-width' },
+          leading: {
+            label: '阅读行距',
+            min: 1.65,
+            max: 2.2,
+            initial: 1.94,
+            step: 0.01,
+            unit: '',
+            css: '--eb-leading',
+          },
         };
+        const displayPrefs = {};
+        function applyDisplay(values = {}) {
+          for (const [key, option] of Object.entries(displayOptions)) {
+            const v = values[key],
+              n =
+                Number.isFinite(v) && v >= option.min && v <= option.max
+                  ? Number(v.toFixed(option.step ? 2 : 0))
+                  : option.initial;
+            displayPrefs[key] = n;
+            if (n === option.initial) root.style.removeProperty(option.css);
+            else root.style.setProperty(option.css, n + (key === 'windowWidth' ? 'cqi' : option.unit));
+          }
+        }
+        applyDisplay();
+        function displayFields() {
+          return (
+            '<div class="ws-display">' +
+            Object.entries(displayOptions)
+              .map(([key, o]) => {
+                const value = displayPrefs[key];
+                return (
+                  '<label class="ws-field"><span>' +
+                  o.label +
+                  '</span><input type="range" aria-label="' +
+                  o.label +
+                  '" data-display="' +
+                  key +
+                  '" min="' +
+                  o.min +
+                  '" max="' +
+                  o.max +
+                  '" step="' +
+                  (o.step || 1) +
+                  '" value="' +
+                  value +
+                  '" aria-valuetext="' +
+                  value +
+                  o.unit +
+                  '"><output>' +
+                  value +
+                  o.unit +
+                  '</output></label>'
+                );
+              })
+              .join('') +
+            '</div>'
+          );
+        }
+        function redrawDisplay() {
+          rowLabels();
+          refreshPositions();
+          positionReader(true);
+          for (const input of all('.ws-display input')) {
+            const key = input.dataset.display,
+              value = displayPrefs[key],
+              label = value + displayOptions[key].unit;
+            if (input.valueAsNumber !== value) input.value = String(value);
+            input.setAttribute('aria-valuetext', label);
+            input.nextElementSibling.textContent = label;
+          }
+        }
+        function closeMenu(restoreFocus = false) {
+          const trigger = topBar.querySelector('.ws-commands [aria-expanded=true]');
+          menu.hidden = true;
+          menu.replaceChildren();
+          delete menu.dataset.items;
+          delete menu.dataset.panel;
+          menu.removeAttribute('aria-label');
+          trigger?.setAttribute('aria-expanded', 'false');
+          if (restoreFocus) trigger?.focus({ preventScroll: true });
+        }
         function navigate(screen, patch = {}, push = true) {
           measure();
           if (push) {
@@ -4713,14 +5031,14 @@
               target,
               active === target ? 'aria-current="page"' : '',
             );
-          one('.ws-sidehead .ws-circle').innerHTML = icon('sidebar', 20);
+          one('.ws-sidehead .ws-circle').innerHTML = icon('sidebar', 19);
           one('.ws-sidebar nav').innerHTML = nav.slice(0, -1).map(navButton).join('');
-          one('.ws-settings').innerHTML = navButton(nav.at(-1));
+          one('.ws-settings').innerHTML = modelButton('sidebar') + navButton(nav.at(-1));
           const prev = backStack.at(-1),
             next = forwardStack.at(-1),
             isLibrary = state.screen === 'library';
           const arrows =
-            '<div class="ws-history">' +
+            '<div class="ws-cluster ws-history" role="group" aria-label="浏览历史">' +
             small(
               'back',
               'left',
@@ -4747,41 +5065,134 @@
               : state.screen === 'capture' && editId
                 ? '编辑摘录'
                 : titleFor(state.screen);
-          topBar.innerHTML =
-            '<span class="eb-traffic" aria-hidden="true"><b></b><b></b><b></b></span>' +
-            small('side', 'sidebar', '展开侧栏', '', 20, '', 'ws-circle ws-open-side') +
-            arrows +
-            '<h2 aria-label="' +
+          const action = (key, label) => pil(key, label, '', 'class="ws-text-action"');
+          const files = isLibrary
+            ? '<div class="ws-cluster ws-files">' +
+              action('import', '导入') +
+              action('export', '导出') +
+              action('ask', '问 AI') +
+              '</div>'
+            : '';
+          const compose =
+            active === 'ai'
+              ? small('reset-ai', 'add', '开始新对话', '', 19, '', 'ws-tool')
+              : small('add', 'compose', '添加摘录', '', 19, '', 'ws-tool');
+          const panelAttrs = 'aria-expanded="false" aria-controls="ws-options"';
+          const display = isLibrary
+            ? small('display', 'sliders', '显示设置', '', 19, panelAttrs, 'ws-tool')
+            : '';
+          const more = pil(
+            'more',
+            icon('more', 19) + (isLibrary ? icon('overflow', 18) : ''),
+            '',
+            'class="ws-tool" aria-label="更多操作" title="更多操作" ' + panelAttrs,
+          );
+          const count = isLibrary
+            ? '<span class="ws-count" role="status" aria-live="polite" aria-atomic="true"></span>'
+            : '';
+          const heading =
+            '<div class="ws-heading"><h2 aria-label="' +
             escape(title) +
             '">' +
             (state.screen === 'ai' ? '派蒙<span>（Paimon）</span>' : escape(title)) +
             '</h2>' +
-            (state.screen === 'ai'
-              ? small('reset-ai', 'add', '开始新对话', '', 19, '', 'ws-circle')
-              : small('add', 'pen', '添加摘录', '', 20, '', 'ws-circle')) +
-            small('more', 'more', '更多', '', 19, 'aria-expanded="false"', 'ws-circle');
+            count +
+            '</div>';
+          const commands =
+            '<div class="ws-commands" role="group" aria-label="' +
+            (isLibrary ? '摘录库操作' : '页面操作') +
+            '">' +
+            files +
+            '<div class="ws-cluster ws-tools">' +
+            compose +
+            display +
+            more +
+            '</div></div>';
+          topBar.innerHTML =
+            '<span class="eb-traffic" aria-hidden="true"><b></b><b></b><b></b></span>' +
+            small(
+              'side',
+              'sidebar',
+              '展开侧栏',
+              '',
+              19,
+              'aria-controls="ws-sidebar"',
+              'ws-circle ws-open-side',
+            ) +
+            arrows +
+            heading +
+            commands;
+          topBar.append(menu);
           setDrawer(drawer);
           closeMenu();
           updateDock();
         }
-        function toggleMenu() {
-          if (!menu.hidden) {
-            closeMenu();
+        function toggleMenu(which) {
+          const open = menu.dataset.panel === which;
+          closeMenu();
+          if (open) return;
+          menu.dataset.panel = which;
+          menu.hidden = false;
+          menu.setAttribute('aria-label', which === 'display' ? '显示设置' : '更多操作');
+          topBar.querySelector('[data-act="' + which + '"]').setAttribute('aria-expanded', 'true');
+          if (which === 'display') {
+            menu.innerHTML = sectionHeader('显示设置', link('reset-display', '恢复默认')) + displayFields();
+            menu.querySelector('input').focus({ preventScroll: true });
             return;
           }
-          const has = selected() && !one('.ws-empty:not([hidden])');
-          const items = [
-            ...(has && state.screen === 'library'
-              ? [['edit', 'pen', '编辑这条摘录'], ...(selected().b ? [['expand', 'book', '展开原文']] : [])]
-              : []),
-
-            ['import', 'doc', '导入文件'],
+          renderMore(true);
+        }
+        function renderMore(opening = false) {
+          if (menu.dataset.panel !== 'more') return;
+          const current = menu.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+          const symbols = {
+            import: 'import',
+            export: 'export',
+            ask: 'ai',
+            add: 'compose',
+            'reset-ai': 'add',
+            forward: 'right',
+          };
+          // 菜单只补上工具栏当前放不下的操作，沿用各按钮的可用状态。
+          const folded = [
+            ...topBar.querySelectorAll(
+              '.ws-files button,.ws-tools [data-act=add],.ws-tools [data-act=reset-ai],.ws-next:enabled',
+            ),
+          ]
+            .filter((button) => !button.getClientRects().length)
+            .map((button) => [
+              button.dataset.act,
+              symbols[button.dataset.act],
+              button.getAttribute('aria-label') || button.textContent,
+              button.disabled,
+            ]);
+          const has = state.screen === 'library' && selected() && !one('.ws-empty:not([hidden])');
+          const entry = has
+            ? [['edit', 'pen', '编辑这条摘录'], ...(selected().b ? [['expand', 'book', '展开原文']] : [])]
+            : [];
+          const other = [
+            ...(state.screen === 'library' ? [] : [['import', 'import', '导入文件']]),
             ['proof', 'ai', 'PDF 转写记录'],
             ['settings', 'gear', '设置'],
           ];
-          menu.innerHTML = items.map(([k, i, t]) => pil(k, icon(i, 16) + t)).join('');
-          menu.hidden = false;
-          one('[data-act=more]').setAttribute('aria-expanded', 'true');
+          const groups = [folded, entry, other].filter((group) => group.length);
+          const signature = JSON.stringify(groups);
+          if (!opening && signature === menu.dataset.items) return;
+          menu.dataset.items = signature;
+          menu.innerHTML = groups
+            .map((group) =>
+              group
+                .map(([key, symbol, label, disabled]) =>
+                  pil(key, icon(symbol, 16) + escape(label), '', disabled ? 'disabled' : ''),
+                )
+                .join(''),
+            )
+            .join('<hr>');
+          if (opening || current)
+            (
+              menu.querySelector('button[data-act="' + current + '"]:enabled') ||
+              menu.querySelector('button:enabled')
+            )?.focus({ preventScroll: true });
         }
         function render() {
           shell.classList.toggle('ws-line', styleLine);
@@ -4893,11 +5304,7 @@
             pil('filter', '', '', 'class="ws-filter" aria-controls="ws-filters"') +
             '</div><div class="ws-filters" id="ws-filters" hidden></div><div class="ws-columns"><div class="ws-results" role="group" aria-label="摘录列表"></div><article class="ws-detail" aria-label="摘录详情"></article></div><div class="ws-empty" hidden><h3>没有找到摘录</h3>' +
             link('reset', '显示全部摘录') +
-            '</div><footer class="ws-bottom">' +
-            pill('import', '导入') +
-            pill('export', '导出') +
-            pill('ask', '问 AI') +
-            '<span class="ws-count" aria-live="polite"></span></footer></div>';
+            '</div></div>';
           makeFilters();
           listResults();
         }
@@ -4910,8 +5317,8 @@
           one('.ws-count').textContent = rows.length + ' 条';
           one('.ws-columns').hidden = !rows.length;
           one('.ws-empty').hidden = !!rows.length;
-          one('.ws-bottom [data-act=ask]').disabled = !rows.length;
-          one('.ws-bottom [data-act=export]').disabled = !rows.length;
+          topBar.querySelector('[data-act=ask]').disabled = !rows.length;
+          topBar.querySelector('[data-act=export]').disabled = !rows.length;
           one('[data-act=clear-search]').hidden = !state.q;
           list.innerHTML = rows
             .map(({ n, b }) => {
@@ -5278,14 +5685,14 @@
           const b = books[reading.i];
           const label = '恢复阅读窗口 ' + bookName(b);
           topBar
-            .querySelector('h2')
+            .querySelector('.ws-heading')
             .insertAdjacentHTML(
               'afterend',
               pil(
                 'rw-restore',
-                icon('book', 16) + '<span>' + bookName(b) + '</span>',
+                icon('book', 17) + '<span>' + bookName(b) + '</span>',
                 '',
-                'class="rw-reopen" aria-label="' + label + '" title="' + label + '"',
+                'class="ws-cluster rw-reopen" aria-label="' + label + '" title="' + label + '"',
               ),
             );
         }
@@ -5540,7 +5947,7 @@
             'rw-index',
             icon('sidebar', 19),
             '',
-            'class="rw-tool" aria-label="目录与摘录" aria-pressed="' + (rwPane === 'index') + '"',
+            'class="rw-tool ws-circle" aria-label="目录与摘录" aria-pressed="' + (rwPane === 'index') + '"',
           );
           const type = pil(
             'rw-type',
@@ -5890,7 +6297,15 @@
             '">' +
             small('rw-send', 'send', '发送问题', '', 16, drafts[guideId()]?.trim() ? '' : 'disabled') +
             '</div>';
-          return head + '<div class="rw-chat" aria-live="polite">' + response + prompts + '</div>' + input;
+          return (
+            head +
+            '<div class="rw-chat" aria-live="polite">' +
+            response +
+            prompts +
+            '</div>' +
+            input +
+            modelButton('reader')
+          );
         }
         function guideReply(j = -1) {
           const { i, p, a } = reading,
@@ -6203,6 +6618,7 @@
             '</textarea><div class="ws-composebar">' +
             link('context', icon('book', 15) + bookName(b) + ' · ' + place(b, state.p, state.a)) +
             '<span class="ws-gap"></span><span class="ws-muted">示例对话</span>' +
+            modelButton('chat') +
             small('send', 'send', '发送', '', 18, drafts[key]?.trim() ? '' : 'disabled', 'ws-send') +
             '</div></div>';
           page.innerHTML =
@@ -6607,10 +7023,165 @@
             '</select></label></div>'
           );
         }
+        // 只在本页模拟配置。用开关表示示例密钥，不读取或保存真实凭据。
+        const modelPresets = {
+          openai: { name: 'OpenAI', endpoint: 'https://api.openai.com/v1', model: 'gpt-5.4-mini' },
+          local: { name: '本地模型', endpoint: 'http://localhost:11434/v1', model: '' },
+          custom: { name: '其他 OpenAI 兼容服务', endpoint: '', model: '' },
+        };
+        let connection = null;
+        function modelLabel(where) {
+          if (!connection)
+            return where === 'sidebar' ? 'OpenAI 设置' : where === 'settings' ? '配置 OpenAI' : '设置模型';
+          if (where === 'reader' || where === 'chat') return connection.model;
+          const host =
+            connection.provider === 'custom'
+              ? new URL(connection.endpoint).host
+              : modelPresets[connection.provider].name;
+          return host + ' · ' + connection.model;
+        }
+        function modelButton(where) {
+          const label = escape(modelLabel(where));
+          return pil(
+            'connection',
+            '<span>' + label + '</span>' + icon(where === 'settings' ? 'right' : 'down', 13),
+            where,
+            'class="ws-model" aria-haspopup="dialog" title="' +
+              label +
+              '" aria-label="' +
+              label +
+              '，打开模型连接设置"',
+          );
+        }
+        function connectionPanel() {
+          const cfg = connection || {
+            ...modelPresets.openai,
+            provider: 'openai',
+            search: '',
+            demoKey: false,
+          };
+          const services = opts(
+            Object.entries(modelPresets).map(([id, preset]) => [id, preset.name]),
+            cfg.provider,
+          );
+          const input = (name, title, value, hint) =>
+            '<label>' +
+            title +
+            '<input name="' +
+            name +
+            '" autocomplete="off" spellcheck="false" maxlength="' +
+            (name === 'model' ? 96 : 256) +
+            '" placeholder="' +
+            hint +
+            '" value="' +
+            escape(value) +
+            '"></label>';
+          const fields =
+            '<div class="ws-connection"><label>服务<select name="service">' +
+            services +
+            '</select></label>' +
+            input('endpoint', '服务地址', cfg.endpoint, '兼容接口的 /v1 地址') +
+            input('model', '模型名称', cfg.model, '填写服务中的模型 ID') +
+            '<div class="ws-demo-key" role="group" aria-label="API 密钥"><span>API 密钥</span><div><output></output>' +
+            link('demo-key', '填入示例') +
+            '</div></div>' +
+            input('search', '搜索地址', cfg.search, '可选，SearXNG 地址') +
+            '</div>';
+          popup(
+            'connection',
+            panelHeading('模型连接设置') +
+              '<p class="eb-info">离线演示，只使用示例密钥。真实密钥请在桌面版填写。</p>' +
+              fields +
+              '<p class="ws-report" role="status"></p><div class="eb-actions">' +
+              pil('check-config', '检查格式', '', 'class="eb-tertiary"') +
+              pill('cancel', '取消') +
+              pil('save-config', '完成', '', 'class="eb-primary"') +
+              '</div>',
+            '[name=service]',
+          );
+          showDemoKey(cfg.demoKey);
+        }
+        function addressInfo(address) {
+          if (!/^https?:\/\/[^/?#]/i.test(address) || /[\s\\?#]/.test(address)) return null;
+          try {
+            const u = new URL(address);
+            if (!u.hostname || u.port === '0' || address.split('/')[2].includes('@')) return null;
+            const local =
+              u.hostname === 'localhost' || u.hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(u.hostname);
+            return { local, secure: u.protocol === 'https:' || local };
+          } catch {
+            return null;
+          }
+        }
+        function configReport(message = '', field = null) {
+          const report = one('.ws-report');
+          for (const el of all('.ws-connection [aria-invalid]')) el.removeAttribute('aria-invalid');
+          report.setAttribute('role', field ? 'alert' : 'status');
+          report.toggleAttribute('data-ok', !!message && !field);
+          report.textContent = message || '仅在本次预览中生效。刷新后清除配置。';
+          if (field) {
+            field.setAttribute('aria-invalid', 'true');
+            field.focus();
+          }
+        }
+        function showDemoKey(enabled) {
+          const control = one('[data-act=demo-key]');
+          control.setAttribute('aria-pressed', String(enabled));
+          control.textContent = enabled ? '清除' : '填入示例';
+          const local = addressInfo(one('[name=endpoint]').value.trim())?.local;
+          one('.ws-demo-key output').textContent = enabled ? '••••••••' : local ? '本地可留空' : '未填写';
+          configReport();
+        }
+        function changeService() {
+          const preset = modelPresets[one('[name=service]').value];
+          one('[name=endpoint]').value = preset.endpoint;
+          one('[name=model]').value = preset.model;
+          showDemoKey(false);
+        }
+        function checkConnection(apply) {
+          const address = one('[name=endpoint]'),
+            model = one('[name=model]'),
+            search = one('[name=search]'),
+            key = one('[data-act=demo-key]');
+          const endpoint = address.value.trim(),
+            info = addressInfo(endpoint),
+            demoKey = key.getAttribute('aria-pressed') === 'true';
+          if (!info) return configReport('请填写完整服务地址，去掉账号、密码、查询参数和片段。', address);
+          if (!info.secure) return configReport('远程服务须用 HTTPS。仅本机回环地址可用 HTTP。', address);
+          if (!model.value.trim()) return configReport('请填写模型名称。', model);
+          if (!info.local && !demoKey) return configReport('远程服务需要 API 密钥，请点「填入示例」。', key);
+          if (search.value.trim() && !addressInfo(search.value.trim())?.secure)
+            return configReport('请检查搜索地址。远程搜索须用 HTTPS。', search);
+          if (!apply) return configReport('格式正确。未联网验证模型和密钥。');
+          connection = {
+            provider: one('[name=service]').value,
+            endpoint,
+            model: model.value.trim(),
+            search: search.value.trim(),
+            demoKey,
+          };
+          for (const button of all('.ws-model')) {
+            const label = modelLabel(button.dataset.key);
+            button.querySelector('span').textContent = label;
+            button.setAttribute('title', label);
+            button.setAttribute('aria-label', label + '，打开模型连接设置');
+          }
+          dismiss();
+          announce('已更新本次预览的模型设置。派蒙仍使用示例回答。');
+        }
         function settings() {
+          const display =
+            '<div class="ws-section-title"><span class="ws-muted">显示</span>' +
+            link('reset-display', '恢复默认') +
+            '</div><div class="ws-meta">' +
+            displayFields() +
+            '</div>';
+          const ai = '<div class="ws-ai-option"><span>AI 模型</span>' + modelButton('settings') + '</div>';
           page.innerHTML =
             '<div class="ws-subpage">' +
             sectionHeader('设置') +
+            ai +
+            display +
             '<div class="ws-muted">阅读</div>' +
             prefs() +
             '<div class="ws-muted">导入与伴读</div><div class="ws-meta"><div class="ws-field">PDF 自动转写为 EPUB' +
@@ -6640,7 +7211,16 @@
           modal = '';
           delete layer.dataset.open;
           setDrawer(false);
-          if (focus && opener?.isConnected) opener.focus({ preventScroll: true });
+          if (focus && opener?.isConnected) {
+            const folded = opener.closest('.ws-commands') && !opener.getClientRects().length;
+            const fromDrawer = side.contains(opener) && side.inert;
+            (fromDrawer
+              ? one('.ws-open-side')
+              : folded
+                ? topBar.querySelector('[data-act=more]')
+                : opener
+            )?.focus({ preventScroll: true });
+          }
           opener = null;
         }
         function proofDialog(p = 1) {
@@ -6836,9 +7416,31 @@
           const act = el.dataset.act,
             k = el.dataset.key || '',
             j = Number(k);
-          if (act !== 'more') closeMenu();
+          if (act === 'more' || act === 'display') {
+            toggleMenu(act);
+            return;
+          }
+          if (act === 'reset-display') {
+            applyDisplay();
+            redrawDisplay();
+            measure();
+            return;
+          }
+          closeMenu(menu.contains(el));
           if (act === 'cancel') {
             dismiss();
+            return;
+          }
+          if (act === 'connection') {
+            connectionPanel();
+            return;
+          }
+          if (act === 'demo-key') {
+            showDemoKey(el.getAttribute('aria-pressed') !== 'true');
+            return;
+          }
+          if (act === 'check-config' || act === 'save-config') {
+            checkConnection(act === 'save-config');
             return;
           }
           if (act === 'locations') {
@@ -6889,10 +7491,6 @@
           if (act === 'home') {
             if (modal) dismiss(false);
             goHome();
-            return;
-          }
-          if (act === 'more') {
-            toggleMenu();
             return;
           }
           if (act === 'pick') {
@@ -7105,10 +7703,14 @@
             return;
           }
         }
+        root.addEventListener('focusin', (e) => {
+          if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('[aria-controls="ws-options"]'))
+            closeMenu();
+        });
         root.addEventListener('click', (e) => {
           const el = e.target.closest('[data-act]');
           if (!el) {
-            closeMenu();
+            if (!menu.contains(e.target)) closeMenu();
             if (e.target === layer) dismiss();
             return;
           }
@@ -7117,6 +7719,21 @@
         });
         root.addEventListener('input', (e) => {
           const t = e.target;
+          if (t.closest('.ws-connection')) {
+            if (t.name === 'endpoint') {
+              const provider = one('[name=service]');
+              provider.value =
+                Object.keys(modelPresets).find((id) => modelPresets[id].endpoint === t.value.trim()) ||
+                'custom';
+              showDemoKey(false);
+            } else configReport();
+            return;
+          }
+          if (t.dataset.display) {
+            applyDisplay({ ...displayPrefs, [t.dataset.display]: t.valueAsNumber });
+            redrawDisplay();
+            return;
+          }
           if (t.matches('.ws-search input')) {
             if (!e.isComposing) filterChange({ q: t.value });
             return;
@@ -7134,6 +7751,14 @@
         });
         root.addEventListener('change', (e) => {
           const t = e.target;
+          if (t.matches('.ws-connection [name=service]')) {
+            changeService();
+            return;
+          }
+          if (t.dataset.display) {
+            measure();
+            return;
+          }
           if (t.dataset.color && isReading()) {
             const b = books[reading.i],
               hue = t.dataset.color;
@@ -7194,6 +7819,30 @@
         });
         root.addEventListener('keydown', (e) => {
           if (e.isComposing) return;
+          if (e.target.closest('.ws-commands [data-act=more]') && e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (menu.dataset.panel !== 'more') toggleMenu('more');
+            else menu.querySelector('button:enabled')?.focus({ preventScroll: true });
+            return;
+          }
+          if (
+            menu.dataset.panel === 'more' &&
+            menu.contains(e.target) &&
+            ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)
+          ) {
+            e.preventDefault();
+            const choices = [...menu.querySelectorAll('button:enabled')],
+              n = choices.length;
+            const index = choices.indexOf(document.activeElement);
+            const next =
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                  ? n - 1
+                  : (index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+            choices[next]?.focus({ preventScroll: true });
+            return;
+          }
           if (e.key === 'Escape') {
             if (modal) {
               dismiss();
@@ -7201,8 +7850,8 @@
               return;
             }
             if (!menu.hidden) {
-              closeMenu();
-              one('[data-act=more]')?.focus();
+              closeMenu(true);
+              e.preventDefault();
               return;
             }
             if (drawer) {
@@ -7222,6 +7871,11 @@
             }
           }
           if (modal) {
+            if (modal === 'connection' && e.key === 'Enter' && e.target.matches('input')) {
+              e.preventDefault();
+              checkConnection(true);
+              return;
+            }
             if (e.key === 'Tab') {
               const focusables = [
                 ...layer.querySelectorAll('button:enabled,select:enabled,input:enabled,textarea:enabled'),
@@ -7296,6 +7950,7 @@
             compact = tiny;
             setDrawer(false);
           }
+          renderMore();
           if (state.screen === 'library') {
             exposeRow();
             rowLabels();

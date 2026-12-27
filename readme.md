@@ -36,8 +36,22 @@
 - **隐私**　历史记录以可读的 JSON 文件保存在摘录库旁的 `zhailu.cau.conversations/`，不随摘录导出。未发送的草稿、单独的搜索结果和中间笔记不保存。确认「AI 解读」并成功回答后，发给模型的检索内容会进入历史。打开记录不会自动联网。追问只附带最近的上下文，长文沿用原问题和汇总回答，不会自动重发全部摘录。
 - **查摘录库** 在本机搜索正文、作者、说话人、出处、主题、意思、标签和译文，最多展示前十条。点「AI 解读」并确认，才会把这次显示的结果、搜索词和当前模型对话发给模型。
 - **联网查资料** 仅发送搜索词，默认查[中文维基百科](https://www.mediawiki.org/wiki/API:Search)和 [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)，返回编号、摘要和来源链接。也可在设置中填入支持 [JSON 搜索](https://docs.searxng.org/dev/search_api.html) 的 SearXNG 地址来替代默认来源。解读基于检索结果，请回到原始资料核对。
-- **连接模型** 在左下「设置」或输入框右下填写服务地址、模型名和密钥。使用 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 兼容接口。可填基址如 `https://api.openai.com/v1` 或完整的 `/chat/completions` 地址。本机服务可用 `http://localhost:11434/v1` 等回环地址并留空密钥，云端要求 HTTPS 和密钥。模型须已在对应服务可用。不要在地址中嵌入凭据。
-- **保存密钥**　在设置里点「完成」，程序通过 [QtKeychain](https://github.com/frankosterfeld/qtkeychain) 把密钥按完整的模型地址存进系统密钥环。重新打开时自动读取，换地址不会沿用原密钥。要删除时切回原地址，清空密钥再点「完成」。系统密钥环不可用时会提示，可选「仅本次使用」。连接配置和历史记录不保存密钥。
+
+### 连接模型
+
+点左下角「设置」或 AI 助手输入框右下的模型按钮，在「服务预设」里选择服务。选预设只会填入表单，不会发送请求。
+
+| 服务预设 | 预填的模型地址 | 还需要填写什么 |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | 填入 API 密钥。预填的 [`gpt-5.4-mini`](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 可以改成你有权限使用的模型 |
+| 本地模型 | `http://localhost:11434/v1` | 填入本机已安装的模型名。端口可以修改，服务无需认证时可留空密钥 |
+| 自定义 | 手填 | 填入 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 兼容服务的基址或完整的 `/chat/completions` 地址、模型名和所需密钥 |
+
+![桌面版连接设置中的 OpenAI 预设](docs/assistant-settings.png)
+
+远程服务要求 HTTPS 和密钥。不要在地址中嵌入凭据。修改模型地址不会更改独立的搜索地址。按 Esc 可放弃本次编辑。
+
+点「完成」后，程序通过 [QtKeychain](https://github.com/frankosterfeld/qtkeychain) 把密钥按完整的模型地址存进系统密钥环。重新打开时自动读取，换地址不会沿用原密钥。要删除时切回原地址，清空密钥再点「完成」。系统密钥环不可用时会提示，可选「仅本次使用」。连接配置和历史记录不保存密钥。
 
 ## 整份 PDF 高亮与批量整理
 

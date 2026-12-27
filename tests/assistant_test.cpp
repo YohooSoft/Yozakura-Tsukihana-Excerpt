@@ -62,6 +62,7 @@ private slots:
     void reopenAndDelete();
     void privateSearch();
     void settings();
+    void servicePresets();
     void failedSave();
 };
 
@@ -292,6 +293,79 @@ void AssistantTest::settings()
     QCOMPARE(s.edit("ai_endpoint")->text(), "http://localhost:12000/v1");
     QVERIFY(s.edit("ai_key")->text().isEmpty());
     QVERIFY(!QSettings().contains("assistant/key"));
+}
+
+void AssistantTest::servicePresets()
+{
+    QTemporaryDir dir;
+    const QString cloud = "https://api.openai.com/v1";
+    const QString local = "http://localhost:11434/v1";
+    const QString search = "https://search.example.org";
+    QSettings().setValue("assistant/search", search);
+    {
+        Session s(dir);
+        QVERIFY(s.library.load().isEmpty());
+        s.show();
+        s.window.resize(360, 640);
+        auto *service = s.window.findChild<QComboBox *>("ai_service");
+        QVERIFY(service);
+        auto *address = s.edit("ai_endpoint");
+        auto *model = s.edit("ai_model");
+        auto *key = s.edit("ai_key");
+        QVERIFY(address->text().isEmpty());
+        QVERIFY(answerSheets(s.window, [&] { s.button("aiSettings")->click(); }, [&](QDialog *sheet) {
+            if (!service->isVisible() ||
+                !sheet->rect().contains(service->mapTo(sheet, service->rect().bottomRight())))
+                return false;
+            service->setCurrentText("OpenAI");
+            if (address->text() != cloud || model->text() != "gpt-5.4-mini") return false;
+            key->setText("unsaved-sample");
+            service->setCurrentText("本地模型");
+            if (address->text() != local || !model->text().isEmpty() || !key->text().isEmpty())
+                return false;
+            model->setText("my-local-model");
+            s.button("saveSettings")->click();
+            return true;
+        }));
+        QCOMPARE(QSettings().value("assistant/endpoint").toString(), local);
+        QCOMPARE(QSettings().value("assistant/model").toString(), "my-local-model");
+        QCOMPARE(QSettings().value("assistant/search").toString(), search);
+        QVERIFY(!QSettings().contains("assistant/key"));
+    }
+    Session s(dir);
+    QVERIFY(s.library.load().isEmpty());
+    s.show();
+    s.window.setCurrentPage("assistant");
+    auto *service = s.window.findChild<QComboBox *>("ai_service");
+    QVERIFY(service);
+    QCOMPARE(service->currentText(), "本地模型");
+    QCOMPARE(s.edit("ai_model")->text(), "my-local-model");
+    input(s)->setPlainText("未发送的问题");
+    QVERIFY(answerSheets(s.window, [&] { s.button("modelButton")->click(); }, [&](QDialog *sheet) {
+        service->setCurrentText("OpenAI");
+        s.edit("ai_model")->setText("my-model");
+        s.edit("ai_key")->setText("cancelled-sample");
+        s.edit("ai_endpoint")->setText("https://other.example.org/v1/chat/completions");
+        if (service->currentText() != "自定义" || !s.edit("ai_key")->text().isEmpty()
+            || s.edit("ai_model")->text() != "my-model") return false;
+        sheet->reject();
+        return true;
+    }));
+    QCOMPARE(service->currentText(), "本地模型");
+    QCOMPARE(s.edit("ai_endpoint")->text(), local);
+    QCOMPARE(s.edit("ai_model")->text(), "my-local-model");
+    QVERIFY(s.edit("ai_key")->text().isEmpty());
+    QCOMPARE(input(s)->toPlainText(), "未发送的问题");
+    QVERIFY(answerSheets(s.window, [&] { s.button("modelButton")->click(); }, [&](QDialog *) {
+        service->setCurrentText("OpenAI");
+        s.edit("ai_model")->setText("chosen-model");
+        s.button("saveSettings")->click();
+        return true;
+    }));
+    QCOMPARE(QSettings().value("assistant/endpoint").toString(), cloud);
+    QCOMPARE(QSettings().value("assistant/model").toString(), "chosen-model");
+    QCOMPARE(QSettings().value("assistant/search").toString(), search);
+    QCOMPARE(input(s)->toPlainText(), "未发送的问题");
 }
 
 void AssistantTest::failedSave()
