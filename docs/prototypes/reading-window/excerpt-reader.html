@@ -744,9 +744,6 @@
         background: var(--eb-hover);
         color: var(--eb-fg);
       }
-      #excerpt-workspace .ws-settings .ws-model {
-        padding-inline: 12px 7px;
-      }
       #excerpt-workspace .ws-composebar .ws-model {
         max-width: min(42%, 206px);
         margin-left: auto;
@@ -756,85 +753,6 @@
       #excerpt-workspace .rw-guide .ws-model {
         align-self: flex-end;
         margin-top: 3px;
-      }
-      #excerpt-workspace .ws-connection {
-        display: grid;
-        gap: 12px;
-        margin-top: 16px;
-      }
-      #excerpt-workspace .ws-connection label,
-      #excerpt-workspace .ws-demo-key {
-        display: grid;
-        grid-template-columns: 72px minmax(0, 1fr);
-        align-items: center;
-        gap: 10px;
-        font-size: 13px;
-      }
-      #excerpt-workspace .ws-connection :is(input, select) {
-        width: 100%;
-        min-height: 36px;
-      }
-      #excerpt-workspace .ws-demo-key > div {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      #excerpt-workspace .ws-demo-key output {
-        flex: 1;
-        min-width: 0;
-        color: var(--ws-dim);
-      }
-      #excerpt-workspace .ws-demo-key .ws-link {
-        flex: none;
-      }
-      #excerpt-workspace .ws-connection + .ws-report {
-        font-size: 12px;
-        line-height: 1.65;
-        min-height: 20px;
-        margin-top: 15px;
-        color: var(--ws-dim);
-      }
-      #excerpt-workspace .ws-report[role='alert'] {
-        color: light-dark(#b42318, #ffaaa0);
-      }
-      #excerpt-workspace .ws-report[data-ok] {
-        color: var(--eb-green);
-      }
-      #excerpt-workspace .ws-ai-option {
-        display: flex;
-        gap: 12px;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 13px;
-      }
-      #excerpt-workspace .ws-ai-option .ws-model {
-        max-width: 64%;
-        color: var(--eb-accent);
-        font-size: 13px;
-      }
-      @container exbook (max-width:460px) {
-        #excerpt-workspace .ws-connection label,
-        #excerpt-workspace .ws-demo-key {
-          grid-template-columns: minmax(0, 1fr);
-          gap: 4px;
-        }
-        #excerpt-workspace .ws-connection {
-          gap: 10px;
-          margin-top: 12px;
-        }
-        #excerpt-workspace .ws-connection + .ws-report {
-          margin-top: 10px;
-        }
-        #excerpt-workspace [data-open='connection'] .eb-actions {
-          margin-top: 12px;
-        }
-      }
-      @media (pointer: coarse) {
-        #excerpt-workspace .ws-model,
-        #excerpt-workspace .ws-connection :is(input, select, button),
-        #excerpt-workspace [data-open='connection'] .eb-actions button {
-          min-height: 44px;
-        }
       }
       #excerpt-workspace .ws-sidebar button[data-act='go'] {
         display: flex;
@@ -1978,6 +1896,98 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
+      #excerpt-workspace .ws-preferences {
+        width: 100%;
+        max-width: 790px;
+        margin-inline: auto;
+        padding-top: 6px;
+      }
+      #excerpt-workspace .ws-preferences .ws-section-title {
+        min-height: 28px;
+        margin: 0 3px 6px;
+      }
+      #excerpt-workspace .ws-preferences h3 {
+        font: 600 14px/1.5 var(--eb-ui);
+      }
+      #excerpt-workspace .ws-preferences .ws-field {
+        min-height: 47px;
+        gap: 8px;
+        padding: 5px 0;
+      }
+      #excerpt-workspace .ws-connection label,
+      #excerpt-workspace .ws-demo-key {
+        display: grid;
+        grid-template-columns: minmax(84px, 30%) minmax(0, 1fr);
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 5px 0;
+        font-size: 13px;
+      }
+      #excerpt-workspace .ws-connection > :not(:first-child) {
+        border-top: 1px solid var(--eb-edge);
+      }
+      #excerpt-workspace .ws-connection :is(input, select) {
+        width: 100%;
+        min-height: 32px;
+        font-size: 13px;
+        padding: 5px 9px;
+      }
+      #excerpt-workspace .ws-demo-key > div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #excerpt-workspace .ws-demo-key output {
+        flex: 1;
+        min-width: 0;
+        color: var(--ws-dim);
+        padding-left: 10px;
+      }
+      #excerpt-workspace .ws-demo-key .ws-link {
+        flex: none;
+      }
+      #excerpt-workspace .ws-config-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 10px 2px 0;
+      }
+      #excerpt-workspace .ws-config-actions .ws-pill {
+        min-width: 64px;
+        min-height: 30px;
+        font-size: 13px;
+      }
+      #excerpt-workspace .ws-report {
+        flex: 1;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--ws-dim);
+      }
+      #excerpt-workspace .ws-report[role='alert'] {
+        color: light-dark(#b42318, #ffaaa0);
+      }
+      #excerpt-workspace .ws-report[data-ok] {
+        color: var(--eb-green);
+      }
+      @container exbody (max-width:460px) {
+        #excerpt-workspace .ws-connection label,
+        #excerpt-workspace .ws-demo-key {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 4px;
+          padding: 8px 0;
+        }
+        #excerpt-workspace .ws-demo-key output {
+          padding-left: 0;
+        }
+        #excerpt-workspace .ws-config-actions {
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+        #excerpt-workspace .ws-report {
+          flex-basis: 100%;
+        }
+      }
       #excerpt-workspace .ws-buttonrow {
         display: flex;
         align-items: center;
@@ -2283,6 +2293,14 @@
         #excerpt-workspace .ws-result {
           min-height: 44px;
           font-size: 14px;
+        }
+        #excerpt-workspace .ws-model,
+        #excerpt-workspace .ws-config-actions .ws-pill {
+          min-height: 44px;
+        }
+        #excerpt-workspace .ws-connection :is(input, select) {
+          min-height: 44px;
+          font-size: 16px;
         }
         #excerpt-workspace .ws-results {
           gap: 1px;
@@ -4821,7 +4839,8 @@
           drawer = false,
           compact = root.clientWidth <= 699,
           modal = '',
-          opener = null;
+          opener = null,
+          settingsOrigin = null;
         let queuedReading = null,
           proofPage = 1,
           inspectPicture = false,
@@ -4944,6 +4963,7 @@
             backStack = backStack.slice(-22);
             forwardStack = [];
           }
+          if (screen !== 'settings') settingsOrigin = null;
           Object.assign(state, { screen }, patch);
           drawer = false;
           if (isReading()) minimizeReader(false);
@@ -4957,12 +4977,27 @@
             if (state.screen !== 'library') navigate('library', toLoc(selected(), state.ref), false);
             return;
           }
+          const origin = backwards && state.screen === 'settings' ? settingsOrigin : null;
           measure();
           target.push({ ...state });
           state = source.pop();
           drawer = false;
+          if (reading && reading === origin?.reader) reading.mini = false;
+          settingsOrigin = null;
           render();
           measure();
+          if (state.screen === 'settings')
+            one('.ws-connection [name=service]').focus({ preventScroll: true });
+          else if (origin) {
+            const trigger = isReading()
+              ? one('.rw-guide .ws-model') || rw.querySelector('[data-act=rw-index]')
+              : origin.from === 'chat'
+                ? one('.ws-composebar .ws-model')
+                : origin.from === 'menu'
+                  ? topBar.querySelector('[data-act=more]')
+                  : one(side.inert ? '.ws-open-side' : '.ws-settings [data-act=go]');
+            trigger?.focus({ preventScroll: true });
+          }
         }
         function goHome() {
           const last = backStack.findLastIndex((s) => s.screen === 'library');
@@ -5033,7 +5068,7 @@
             );
           one('.ws-sidehead .ws-circle').innerHTML = icon('sidebar', 19);
           one('.ws-sidebar nav').innerHTML = nav.slice(0, -1).map(navButton).join('');
-          one('.ws-settings').innerHTML = modelButton('sidebar') + navButton(nav.at(-1));
+          one('.ws-settings').innerHTML = navButton(nav.at(-1));
           const prev = backStack.at(-1),
             next = forwardStack.at(-1),
             isLibrary = state.screen === 'library';
@@ -5203,7 +5238,18 @@
           ({ library, ai: assistant, capture, batch, review, progress, settings })[state.screen]();
           reader();
         }
-        function showPage(k) {
+        function showPage(k, from = 'sidebar') {
+          if (k === 'settings') {
+            if (state.screen !== k || isReading())
+              settingsOrigin = { from, reader: isReading() ? reading : null };
+            if (state.screen !== 'settings') navigate(k);
+            else {
+              setDrawer(false);
+              if (isReading()) minimizeReader(false);
+            }
+            one('.ws-connection [name=service]').focus({ preventScroll: true });
+            return;
+          }
           if (k === 'library') {
             if (state.screen === 'library') {
               setDrawer(false);
@@ -5792,10 +5838,14 @@
         }
         function restoreReader() {
           if (!reading) return;
+          if (state.screen === 'settings' && reading === settingsOrigin?.reader) {
+            historyWalk(true);
+            return;
+          }
           reading.mini = false;
           updateDock();
           rw.hidden = false;
-          if (!rw.childElementCount || reading.i === 0) {
+          if (!rw.childElementCount || reading.i === 0 || rwPane === 'guide') {
             reader();
           } else {
             rw.style.setProperty('--ws-reading', fontSize + 'px');
@@ -7005,24 +7055,6 @@
             items +
             '</div>';
         }
-        function prefs() {
-          return (
-            '<div class="ws-meta"><label class="ws-field">阅读字号<select data-pref="font" aria-label="阅读字号">' +
-            opts(
-              Array.from({ length: 9 }, (_, j) => [String(j + 16), j + 16 + ' px']),
-              String(fontSize),
-            ) +
-            '</select></label><label class="ws-field">高亮样式<select data-pref="line" aria-label="高亮样式">' +
-            opts(
-              [
-                ['bg', '底色'],
-                ['line', '下划线'],
-              ],
-              styleLine ? 'line' : 'bg',
-            ) +
-            '</select></label></div>'
-          );
-        }
         // 只在本页模拟配置。用开关表示示例密钥，不读取或保存真实凭据。
         const modelPresets = {
           openai: { name: 'OpenAI', endpoint: 'https://api.openai.com/v1', model: 'gpt-5.4-mini' },
@@ -7030,30 +7062,16 @@
           custom: { name: '其他 OpenAI 兼容服务', endpoint: '', model: '' },
         };
         let connection = null;
-        function modelLabel(where) {
-          if (!connection)
-            return where === 'sidebar' ? 'OpenAI 设置' : where === 'settings' ? '配置 OpenAI' : '设置模型';
-          if (where === 'reader' || where === 'chat') return connection.model;
-          const host =
-            connection.provider === 'custom'
-              ? new URL(connection.endpoint).host
-              : modelPresets[connection.provider].name;
-          return host + ' · ' + connection.model;
-        }
         function modelButton(where) {
-          const label = escape(modelLabel(where));
+          const label = escape(connection?.model || '设置模型');
           return pil(
             'connection',
-            '<span>' + label + '</span>' + icon(where === 'settings' ? 'right' : 'down', 13),
+            '<span>' + label + '</span>' + icon('right', 13),
             where,
-            'class="ws-model" aria-haspopup="dialog" title="' +
-              label +
-              '" aria-label="' +
-              label +
-              '，打开模型连接设置"',
+            'class="ws-model" title="' + label + '" aria-label="' + label + '，前往设置中的 AI 模型"',
           );
         }
-        function connectionPanel() {
+        function connectionFields() {
           const cfg = connection || {
             ...modelPresets.openai,
             provider: 'openai',
@@ -7076,30 +7094,24 @@
             '" value="' +
             escape(value) +
             '"></label>';
-          const fields =
-            '<div class="ws-connection"><label>服务<select name="service">' +
+          return (
+            '<section>' +
+            sectionHeader('AI 模型', link('check-config', '检查格式')) +
+            '<div class="ws-meta ws-connection"><label>服务预设<select name="service">' +
             services +
             '</select></label>' +
-            input('endpoint', '服务地址', cfg.endpoint, '兼容接口的 /v1 地址') +
+            input('endpoint', '模型地址', cfg.endpoint, '兼容接口的 /v1 地址') +
             input('model', '模型名称', cfg.model, '填写服务中的模型 ID') +
             '<div class="ws-demo-key" role="group" aria-label="API 密钥"><span>API 密钥</span><div><output></output>' +
             link('demo-key', '填入示例') +
             '</div></div>' +
             input('search', '搜索地址', cfg.search, '可选，SearXNG 地址') +
-            '</div>';
-          popup(
-            'connection',
-            panelHeading('模型连接设置') +
-              '<p class="eb-info">离线演示，只使用示例密钥。真实密钥请在桌面版填写。</p>' +
-              fields +
-              '<p class="ws-report" role="status"></p><div class="eb-actions">' +
-              pil('check-config', '检查格式', '', 'class="eb-tertiary"') +
-              pill('cancel', '取消') +
-              pil('save-config', '完成', '', 'class="eb-primary"') +
-              '</div>',
-            '[name=service]',
+            '</div>' +
+            '<div class="ws-config-actions"><p class="ws-report" role="status"></p>' +
+            pill('cancel-config', '取消') +
+            primary('save-config', '完成') +
+            '</div></section>'
           );
-          showDemoKey(cfg.demoKey);
         }
         function addressInfo(address) {
           if (!/^https?:\/\/[^/?#]/i.test(address) || /[\s\\?#]/.test(address)) return null;
@@ -7118,7 +7130,7 @@
           for (const el of all('.ws-connection [aria-invalid]')) el.removeAttribute('aria-invalid');
           report.setAttribute('role', field ? 'alert' : 'status');
           report.toggleAttribute('data-ok', !!message && !field);
-          report.textContent = message || '仅在本次预览中生效。刷新后清除配置。';
+          report.textContent = message || '离线预览仅用示例密钥，刷新后清除配置。';
           if (field) {
             field.setAttribute('aria-invalid', 'true');
             field.focus();
@@ -7160,33 +7172,43 @@
             search: search.value.trim(),
             demoKey,
           };
-          for (const button of all('.ws-model')) {
-            const label = modelLabel(button.dataset.key);
-            button.querySelector('span').textContent = label;
-            button.setAttribute('title', label);
-            button.setAttribute('aria-label', label + '，打开模型连接设置');
-          }
-          dismiss();
+          historyWalk(true);
           announce('已更新本次预览的模型设置。派蒙仍使用示例回答。');
         }
         function settings() {
           const display =
-            '<div class="ws-section-title"><span class="ws-muted">显示</span>' +
-            link('reset-display', '恢复默认') +
-            '</div><div class="ws-meta">' +
+            '<section>' +
+            sectionHeader('显示', link('reset-display', '恢复默认')) +
+            '<div class="ws-meta">' +
             displayFields() +
-            '</div>';
-          const ai = '<div class="ws-ai-option"><span>AI 模型</span>' + modelButton('settings') + '</div>';
+            '</div></section>';
+          const readingPrefs =
+            '<section>' +
+            sectionHeader('阅读') +
+            '<div class="ws-meta">' +
+            '<label class="ws-field">阅读字号<select data-pref="font" aria-label="阅读字号">' +
+            opts(
+              Array.from({ length: 9 }, (_, j) => [String(j + 16), j + 16 + ' px']),
+              String(fontSize),
+            ) +
+            '</select></label>' +
+            '<label class="ws-field">高亮样式<select data-pref="line" aria-label="高亮样式">' +
+            opts(
+              [
+                ['bg', '底色'],
+                ['line', '下划线'],
+              ],
+              styleLine ? 'line' : 'bg',
+            ) +
+            '</select></label>' +
+            '<div class="ws-field">派蒙（Paimon）<span class="ws-quiet">示例对话</span></div></div></section>';
           page.innerHTML =
-            '<div class="ws-subpage">' +
-            sectionHeader('设置') +
-            ai +
+            '<div class="ws-subpage ws-preferences">' +
+            connectionFields() +
             display +
-            '<div class="ws-muted">阅读</div>' +
-            prefs() +
-            '<div class="ws-muted">导入与伴读</div><div class="ws-meta"><div class="ws-field">PDF 自动转写为 EPUB' +
-            link('proof', '查看转写结果') +
-            '</div><div class="ws-field">派蒙（Paimon）<span class="ws-quiet">示例对话</span></div></div></div>';
+            readingPrefs +
+            '</div>';
+          showDemoKey(!!connection?.demoKey);
         }
         function popup(name, markup, focusBtn = 'button') {
           if (!modal) opener = document.activeElement;
@@ -7265,11 +7287,12 @@
           );
         }
         function renderJob() {
-          job.hidden = jobStatus < 0;
+          job.hidden = jobStatus < 0 || state.screen === 'settings';
           if (job.hidden) {
             job.innerHTML = '';
             return;
           }
+          const title = escape(bookName(books[0]));
           if (jobStatus === 5) {
             const x = state.i === 0 ? state.p : 1;
             const pending = books[0].locations.filter((m) => !m.target).length;
@@ -7277,7 +7300,9 @@
             job.innerHTML =
               '<span class="ws-tick">' +
               icon(pending ? 'book' : 'tick', 16) +
-              '</span><span>已生成 EPUB · ' +
+              '</span><span>' +
+              title +
+              '已生成 EPUB · ' +
               status +
               '</span>' +
               link('locations', '摘录位置') +
@@ -7296,7 +7321,9 @@
             one('.rw-pending').textContent = phase + ' · ' + (jobStatus + 1) + ' / 5';
           job.innerHTML =
             icon('ai', 15) +
-            '<span>转写 Agent · ' +
+            '<span>' +
+            title +
+            ' · ' +
             phase +
             '</span><span class="ws-meter"><i style="width:' +
             (jobStatus + 1) * 18 +
@@ -7432,7 +7459,11 @@
             return;
           }
           if (act === 'connection') {
-            connectionPanel();
+            showPage('settings', k);
+            return;
+          }
+          if (act === 'cancel-config') {
+            historyWalk(true);
             return;
           }
           if (act === 'demo-key') {
@@ -7570,7 +7601,7 @@
             return;
           }
           if (act === 'settings') {
-            showPage('settings');
+            showPage('settings', 'menu');
             return;
           }
           if (act === 'review' || act === 'random') {
@@ -7869,13 +7900,13 @@
               e.preventDefault();
               return;
             }
-          }
-          if (modal) {
-            if (modal === 'connection' && e.key === 'Enter' && e.target.matches('input')) {
+            if (state.screen === 'settings') {
               e.preventDefault();
-              checkConnection(true);
+              historyWalk(true);
               return;
             }
+          }
+          if (modal) {
             if (e.key === 'Tab') {
               const focusables = [
                 ...layer.querySelectorAll('button:enabled,select:enabled,input:enabled,textarea:enabled'),
@@ -7890,6 +7921,11 @@
                 first?.focus();
               }
             }
+            return;
+          }
+          if (e.target.matches('.ws-connection input') && e.key === 'Enter') {
+            e.preventDefault();
+            checkConnection(true);
             return;
           }
           if (e.target.matches('.ws-compose textarea') && e.key === 'Enter' && !e.shiftKey) {

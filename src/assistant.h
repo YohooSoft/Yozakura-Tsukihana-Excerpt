@@ -57,7 +57,7 @@ private:
     ExcerptUi::DataBinding *fields;
     ExcerptUi::Presentation *connection;
     QWidget *intro, *tools;
-    QLabel *bookTitle, *emptyBookHint, *provider;
+    QLabel *bookTitle, *emptyBookHint;
     QPushButton *talk;
     QList<Book> books;
     QString preparedBook;

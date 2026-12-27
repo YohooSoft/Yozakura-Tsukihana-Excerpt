@@ -120,7 +120,7 @@ Assistant::Assistant(WorkspaceWindow &host, Library &data, QVBoxLayout *layout,
         QMenu menu(&window);
         menu.addAction("新对话",clear,&QPushButton::click);
         menu.addAction("历史对话…",browse,&QPushButton::click);
-        menu.addAction("连接设置",modelButton,&QPushButton::click);
+        menu.addAction("设置",modelButton,&QPushButton::click);
         menu.addSeparator();
         menu.addAction("提取 PDF 高亮…",this,[this] {
             window.setCurrentPage("batch");
@@ -169,7 +169,7 @@ Assistant::Assistant(WorkspaceWindow &host, Library &data, QVBoxLayout *layout,
     connect(explain, &QPushButton::clicked, this, [this] {
         if (evidence.isEmpty()) return;
         if (!Research::validate(config()).isEmpty()) {
-            status->setText("请先填写连接设置。" + Research::validate(config()));
+            status->setText("请先到「设置」填写模型信息。" + Research::validate(config()));
             return;
         }
         if (!Dialogs::confirm(&window, "解读搜索结果",
@@ -415,7 +415,7 @@ void Assistant::chat(const QString &prompt)
 {
     const auto error = Research::validate(config());
     if (!error.isEmpty()) {
-        status->setText("请检查连接设置。" + error);
+        status->setText("请检查「设置」中的模型信息。" + error);
         return;
     }
     const auto parts = BookReader::split(prompt);

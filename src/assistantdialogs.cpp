@@ -113,20 +113,18 @@ void Assistant::settings()
     auto *footer = new QWidget;
     auto *foot = new QVBoxLayout(footer);
     foot->setContentsMargins(2,0,4,0);
-    provider = label({});
-    provider->setContentsMargins(12,0,0,0);
     auto *settingsButton = button("⚙  设置", "aiSettings");
+    settingsButton->setAccessibleName("设置");
     auto settingsFont = settingsButton->font();
     settingsFont.setPixelSize(14);
     settingsButton->setFont(settingsFont);
     Tahoe::setButtonStyle(*settingsButton,Tahoe::Button::Plain);
-    foot->addWidget(provider);
     foot->addWidget(settingsButton,0,Qt::AlignLeft);
     window.setSidebarFooter(footer);
     connection = new Presentation(Presentation::Kind::Sheet, &window);
-    connection->setWindowTitle("连接设置");
+    connection->setWindowTitle("设置");
     auto *layout = new QVBoxLayout(connection);
-    layout->addWidget(label("连接设置",14,true));
+    layout->addWidget(label(connection->windowTitle(),14,true));
     auto *group = new SettingsGroup;
     auto *service = named(new QComboBox, "ai_service");
     service->setAccessibleName("服务预设");
@@ -143,7 +141,7 @@ void Assistant::settings()
             title = "模型地址";
             edit->setPlaceholderText("OpenAI 兼容接口地址");
         } else if (key == "model") {
-            title = "模型";
+            title = "模型名称";
             edit->setPlaceholderText("服务中的模型名称");
         } else if (secret) {
             title = "API 密钥";
@@ -166,11 +164,15 @@ void Assistant::settings()
     auto *bar = new QHBoxLayout;
     sessionOnly = button("仅本次使用", "sessionOnly");
     sessionOnly->hide();
+    auto *cancel = button("取消", "cancelSettings");
+    cancel->setAutoDefault(false);
     saveConnection = button("完成", "saveSettings", true);
     bar->addStretch();
     bar->addWidget(sessionOnly);
+    bar->addWidget(cancel);
     bar->addWidget(saveConnection);
     layout->addLayout(bar);
+    connect(cancel, &QPushButton::clicked, connection, &QDialog::reject);
     connect(saveConnection, &QPushButton::clicked, this, [this] { saveSettings(false); });
     connect(sessionOnly, &QPushButton::clicked, this, [this] { saveSettings(true); });
     auto open = [this,group,layout] {
@@ -217,14 +219,7 @@ void Assistant::settings()
         const int limit = window.isCompact() ? 72 : 169;
         modelButton->setText(modelButton->fontMetrics().elidedText(title, Qt::ElideRight,limit));
         modelButton->setMaximumWidth(modelButton->fontMetrics().horizontalAdvance(modelButton->text())+24);
-        modelButton->setToolTip(title);
-        const auto name = host.isEmpty() || preset < 0 ? host : service->currentText();
-        auto caption = name;
-        if (!name.isEmpty() && !model.isEmpty()) caption += " · ";
-        caption += model;
-        provider->setText(provider->fontMetrics().elidedText(caption,Qt::ElideRight,174));
-        provider->setToolTip(host.isEmpty() || model.isEmpty() ? caption : host + " · " + model);
-        provider->setVisible(!caption.isEmpty());
+        modelButton->setToolTip(host.isEmpty() ? title : host + " · " + title);
     };
     connect(&window,&WorkspaceWindow::compactChanged,this,update);
     connect(fields, &DataBinding::valueChanged, this, [this,update](const QString &key) {
@@ -307,7 +302,7 @@ void Assistant::saveSettings(bool onlyThisSession)
             settings.setValue(QString("assistant/") + field, fields->value(field).toString().trimmed());
         settings.sync();
         if (settings.status() != QSettings::NoError) {
-            keyStatus->setText("连接设置未保存，请检查本机配置目录。");
+            keyStatus->setText("设置未保存，请检查本机配置目录。");
             return;
         }
         keyEdited = onlyThisSession;
